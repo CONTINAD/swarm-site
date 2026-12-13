@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css?v=5">
-<link rel="stylesheet" href="css/app.css?v=1">
+<link rel="stylesheet" href="css/app.css?v=2">
 </head>
 <body class="app">
 <header id="nav"></header>
@@ -47,11 +47,15 @@
   <div class="grid" id="grid"></div>
 </main>
 
-<script src="js/data.js?v=1"></script>
-<script src="js/common.js?v=1"></script>
+<script src="vendor/supabase.js"></script>
+<script src="js/config.js?v=2"></script>
+<script src="js/data.js?v=2"></script>
+<script src="js/common.js?v=2"></script>
+<script src="js/store.js?v=2"></script>
 <script>
-(() => {
+(async () => {
   UI.nav('explore');
+  let ALL = [];
   const $ = s => document.querySelector(s);
   $('#qIcon').outerHTML = UI.I.search;
   let job = 'all';
@@ -68,9 +72,9 @@
 
   function card(s) {
     const j = SW.JOBS[s.job];
-    const badge = s.yours ? '<span class="badge dark">Yours</span>' : s.official ? '<span class="badge honey">The original</span>' : (Date.now() - s.created < 864e5 ? '<span class="badge">New</span>' : '');
+    const badge = s.yours ? '<span class="badge dark">Yours</span>' : s.official ? '<span class="badge honey">The original</span>' : s.example ? '<span class="badge">Example</span>' : (Date.now() - s.created < 864e5 ? '<span class="badge">New</span>' : '');
     return `<a class="scard" href="swarm.html?s=${encodeURIComponent(s.slug)}">
-      <div class="scard-art">${badge}${UI.art(s)}</div>
+      <div class="scard-art"${s.banner ? ` style="background:center/cover no-repeat url(&quot;${SW.esc(s.banner)}&quot;)"` : ''}>${badge}${UI.art(s)}</div>
       <div class="scard-body">
         <p class="scard-t">$${SW.esc(s.ticker)}</p>
         <p class="scard-n">${SW.esc(s.name)}</p>
@@ -86,7 +90,7 @@
   function render() {
     const q = $('#q').value.trim().toLowerCase();
     const by = $('#sort').value;
-    let list = SW.all().filter(s => (job === 'all' || s.job === job) &&
+    let list = ALL.filter(s => (job === 'all' || s.job === job) &&
       (!q || [s.name, s.ticker, s.mission, s.desc].join(' ').toLowerCase().includes(q)));
     const key = { mcap: s => s.mcap, gpu: s => s.gpu, builds: s => s.builds, new: s => s.created }[by];
     list.sort((a, b) => key(b) - key(a));
@@ -94,6 +98,8 @@
     const newCard = `<a class="scard new" href="launch.html"><img src="assets/rocket.webp" alt=""><p>Launch a swarm</p><span>Name it, give it a job, let its fees buy the GPUs.</span></a>`;
     $('#grid').innerHTML = newCard + [...mine, ...rest].map(card).join('') + (list.length ? '' : '<p class="empty">No swarms match that. Launch one?</p>');
   }
+  $('#grid').innerHTML = '<p class="empty">Loading swarms...</p>';
+  try { ALL = await Store.listSwarms(); } catch (e) { ALL = SW.SEED.map(x => ({ ...x, example: true })); UI.toast('Could not reach the hive. Showing examples.'); }
   render();
 })();
 </script>

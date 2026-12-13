@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Edit your swarm · $SWARM</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css?v=5">
+<link rel="stylesheet" href="css/app.css?v=2">
+</head>
+<body class="app">
+<header id="nav"></header>
+<main id="main">
+  <section class="band">
+    <img class="band-cloud bc1" src="assets/cloud-a.webp" alt="" aria-hidden="true">
+    <img class="band-cloud bc2" src="assets/cloud-b.webp" alt="" aria-hidden="true">
+    <div class="wrap">
+      <h1 id="mT">Edit your swarm</h1>
+      <p class="sub" id="mS">Change the image, banner, links and mission. The name and ticker stay fixed.</p>
+    </div>
+  </section>
+
+  <div id="gate" class="lx" style="grid-template-columns:minmax(0,640px);justify-content:center" hidden>
+    <section class="panel">
+      <h2>Enter your edit key</h2>
+      <p class="hint">Open the private edit link you saved at launch, or paste the key here.</p>
+      <form class="keybox" id="keyForm"><label for="keyIn" style="position:absolute;left:-9999px">Edit key</label><input id="keyIn" autocomplete="off" spellcheck="false" placeholder="your edit key"><button class="pill pill-honey" type="submit">Unlock</button></form>
+    </section>
+  </div>
+
+  <form class="lx" id="mf" novalidate hidden>
+    <div class="lx-form">
+      <section class="panel" aria-labelledby="h-img">
+        <h2 id="h-img">Images</h2>
+        <p class="hint">Click, drop or paste (Ctrl+V). You can crop before it saves.</p>
+        <label class="drop" id="drop">
+          <div class="drop-img" id="dropImg"></div>
+          <div><b>Coin image</b><span>Square works best. PNG, JPG, WEBP or GIF.</span></div>
+          <input type="file" id="img" accept="image/png,image/jpeg,image/webp,image/gif">
+        </label>
+        <label class="drop drop-banner" id="dropB">
+          <div class="bn" id="bnPrev"><div><b>Banner</b><span>Wide 3:1, shows across the top of your swarm page.</span></div></div>
+          <input type="file" id="bimg" accept="image/png,image/jpeg,image/webp,image/gif">
+        </label>
+        <div style="display:flex;justify-content:flex-end"><button type="button" class="drop-x" id="bnX" hidden>Remove banner</button></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-txt">
+        <h2 id="h-txt">About</h2>
+        <div class="f"><label for="desc">Description</label><textarea id="desc" maxlength="240"></textarea></div>
+        <div class="f"><label for="mission">Mission</label><textarea id="mission" maxlength="200"></textarea></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-links">
+        <h2 id="h-links">Links</h2>
+        <div class="f"><label for="tweet">Launch tweet</label><input id="tweet" inputmode="url" autocomplete="off" placeholder="https://x.com/you/status/1234567890"><span class="err" id="e-tweet"></span></div>
+        <div class="f-row">
+          <div class="f"><label for="x">X account</label><input id="x" inputmode="url" autocomplete="off" placeholder="@yourcoin"><span class="err" id="e-x"></span></div>
+          <div class="f"><label for="tg">Telegram</label><input id="tg" inputmode="url" autocomplete="off" placeholder="https://t.me/yourcoin"><span class="err" id="e-tg"></span></div>
+        </div>
+        <div class="f"><label for="web">Website</label><input id="web" inputmode="url" autocomplete="off" placeholder="https://yourcoin.xyz"><span class="err" id="e-web"></span></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-run">
+        <h2 id="h-run">Swarm</h2>
+        <label class="toggle"><input type="checkbox" id="paused"> Pause the swarm (holders can't send new jobs)</label>
+      </section>
+    </div>
+
+    <aside class="lx-side">
+      <div class="panel lx-go">
+        <p class="kicker">Your swarm</p>
+        <p class="hint" id="who" style="text-align:left"></p>
+        <button class="pill pill-honey pill-lg" type="submit" id="save">Save changes</button>
+        <a class="pill pill-white" id="view" href="#">View swarm page</a>
+      </div>
+      <div class="panel" id="keyPanel" hidden>
+        <p class="kicker">Private edit link</p>
+        <p class="hint">Anyone with this link can edit your swarm. Keep it private, and save it somewhere safe: it can't be recovered.</p>
+        <div class="keybox"><input id="keyLink" readonly aria-label="Private edit link"><button type="button" class="pill pill-white" id="copyKey">Copy</button></div>
+      </div>
+    </aside>
+  </form>
+</main>
+
+<script src="vendor/supabase.js"></script>
+<script src="js/config.js?v=2"></script>
+<script src="js/data.js?v=2"></script>
+<script src="js/common.js?v=2"></script>
+<script src="js/store.js?v=2"></script>
+<script src="js/picker.js?v=2"></script>
+<script src="js/manage.js?v=2"></script>
+</body>
+</html>

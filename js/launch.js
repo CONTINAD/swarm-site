@@ -2,7 +2,9 @@
   UI.nav('launch');
   const $ = s => document.querySelector(s);
   const J = SW.JOBS;
-  const st = { image: '', job: 'apps', tickerEdited: false };
+  const st = { job: 'apps', tickerEdited: false, logo: null, logoUrl: '', banner: null, bannerUrl: '', busy: false };
+
+  if (Store.mode === 'cloud') $('#goNote').textContent = 'Your swarm goes live on the board for everyone right away. Nothing is onchain yet and no wallet is needed; real coin launches open with $SWARM.';
 
   /* ---------- jobs ---------- */
   const jp = $('#jobpick');
@@ -13,12 +15,12 @@
       <b>${j.label}</b>
       <span>${j.pitch}</span>
     </button>`).join('');
-  jp.addEventListener('click', e => {
-    const b = e.target.closest('.jp'); if (!b) return;
-    st.job = b.dataset.job;
-    jp.querySelectorAll('.jp').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
+  function pickJob(key) {
+    st.job = key;
+    jp.querySelectorAll('.jp').forEach(x => { const on = x.dataset.job === key; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
     sugg(); render();
-  });
+  }
+  jp.addEventListener('click', e => { const b = e.target.closest('.jp'); if (b) pickJob(b.dataset.job); });
   const MISSIONS = {
     apps: ['Ship one free tool for the trenches every day', 'Build a game holders can play in a tweet', 'Make the best wallet tracker on Solana'],
     memes: ['One meme for every green candle', 'Turn every holder reply into a meme', 'Run the funniest meme account on X'],
@@ -30,72 +32,50 @@
     $('#mission').placeholder = MISSIONS[st.job][0] + '.';
   }
   $('#sugg').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') { $('#mission').value = e.target.textContent + '.'; render(); } });
-  sugg();
 
-  /* ---------- image ---------- */
-  const drop = $('#drop'), fileIn = $('#img');
-  function readImage(file) {
-    if (!file || !/^image\//.test(file.type)) return UI.toast('That file is not an image');
-    if (file.size > 8 * 1024 * 1024) return UI.toast('Image is over 8 MB, try a smaller one');
-    const url = URL.createObjectURL(file);
-    const im = new Image();
-    im.onload = () => {
-      const S = 360, c = document.createElement('canvas'); c.width = c.height = S;
-      const g = c.getContext('2d');
-      const k = Math.max(S / im.width, S / im.height), w = im.width * k, h = im.height * k;
-      g.drawImage(im, (S - w) / 2, (S - h) / 2, w, h);
-      st.image = c.toDataURL('image/webp', .86);
-      if (st.image.length < 100) st.image = c.toDataURL('image/png');
-      URL.revokeObjectURL(url);
-      $('#dropImg').innerHTML = `<img src="${st.image}" alt="Your coin image">`;
+  /* ---------- images ---------- */
+  Picker.attach($('#drop'), {
+    w: 512, h: 512, round: true, primary: true,
+    onChange(blob, url) {
+      st.logo = blob; st.logoUrl = url;
+      $('#dropImg').innerHTML = `<img src="${url}" alt="Your coin image">`;
       $('#dropT').textContent = 'Looks good';
-      $('#dropS').textContent = file.name + ' · click to change';
+      $('#dropS').textContent = 'Click, drop or paste to change it';
+      $('#dropX').hidden = false;
       render();
-    };
-    im.onerror = () => UI.toast('Could not read that image');
-    im.src = url;
-  }
-  fileIn.addEventListener('change', () => readImage(fileIn.files[0]));
-  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
-  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', e => readImage(e.dataTransfer.files[0]));
+    }
+  });
+  $('#dropX').addEventListener('click', e => {
+    e.preventDefault(); e.stopPropagation();
+    st.logo = null; st.logoUrl = '';
+    $('#dropImg').innerHTML = '<img class="ph" src="assets/bee-a.webp" alt="">';
+    $('#dropT').textContent = 'Add your coin image';
+    $('#dropS').textContent = 'Click, drag it in, or paste with Ctrl+V. PNG, JPG, WEBP or GIF.';
+    $('#dropX').hidden = true; render();
+  });
+  Picker.attach($('#dropB'), {
+    w: 1500, h: 500,
+    onChange(blob, url) {
+      st.banner = blob; st.bannerUrl = url;
+      $('#dropB').classList.add('has');
+      [...$('#bnPrev').querySelectorAll('img')].forEach(i => i.remove());
+      $('#bnPrev').insertAdjacentHTML('afterbegin', `<img src="${url}" alt="Your banner">`);
+      $('#bnX').hidden = false; render();
+    }
+  });
+  $('#bnX').addEventListener('click', () => {
+    st.banner = null; st.bannerUrl = '';
+    $('#dropB').classList.remove('has'); [...$('#bnPrev').querySelectorAll('img')].forEach(i => i.remove());
+    $('#bnX').hidden = true; render();
+  });
 
   /* ---------- fields ---------- */
-  const name = $('#name'), ticker = $('#ticker');
+  const name = $('#name'), ticker = $('#ticker'), split = $('#split');
   name.addEventListener('input', () => { if (!st.tickerEdited) ticker.value = SW.tickerOf(name.value); render(); });
   ticker.addEventListener('input', () => { st.tickerEdited = !!ticker.value; ticker.value = SW.tickerOf(ticker.value); render(); });
   ['desc', 'mission', 'tweet', 'x', 'tg', 'web'].forEach(id => $('#' + id).addEventListener('input', render));
   ['tweet', 'x', 'tg', 'web'].forEach(id => $('#' + id).addEventListener('blur', () => validate(false)));
-
-  const pre = new URLSearchParams(location.search);
-  if (pre.get('name')) { name.value = pre.get('name').slice(0, 20); ticker.value = SW.tickerOf(name.value); }
-  if (pre.get('job') && J[pre.get('job')]) { st.job = pre.get('job'); jp.querySelectorAll('.jp').forEach(x => { const on = x.dataset.job === st.job; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); }); sugg(); }
-  const split = $('#split');
   split.addEventListener('input', render);
-
-  /* ---------- parsing links ---------- */
-  function parseTweet(v) {
-    v = v.trim(); if (!v) return { ok: true, url: '' };
-    const m = v.match(/^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status(?:es)?\/(\d{5,25})/i);
-    return m ? { ok: true, url: `https://x.com/${m[1]}/status/${m[2]}`, user: m[1], id: m[2] } : { ok: false };
-  }
-  function parseX(v) {
-    v = v.trim(); if (!v) return { ok: true, url: '' };
-    let m = v.match(/^@?([A-Za-z0-9_]{1,15})$/);
-    if (m) return { ok: true, url: 'https://x.com/' + m[1] };
-    m = v.match(/^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/?$/i);
-    return m ? { ok: true, url: 'https://x.com/' + m[1] } : { ok: false };
-  }
-  function parseTg(v) {
-    v = v.trim(); if (!v) return { ok: true, url: '' };
-    const m = v.match(/^(?:https?:\/\/)?(?:t\.me|telegram\.me)\/([A-Za-z0-9_+]{3,64})\/?$/i);
-    return m ? { ok: true, url: 'https://t.me/' + m[1] } : { ok: false };
-  }
-  function parseWeb(v) {
-    v = v.trim(); if (!v) return { ok: true, url: '' };
-    const u = UI.safeUrl(/^https?:\/\//i.test(v) ? v : 'https://' + v);
-    return u && /\.[a-z]{2,}/i.test(new URL(u).hostname) ? { ok: true, url: u } : { ok: false };
-  }
 
   function setErr(id, msg) {
     const e = $('#e-' + id), inp = $('#' + id);
@@ -109,7 +89,7 @@
       ticker: SW.tickerOf(ticker.value),
       desc: $('#desc').value.trim(),
       mission: $('#mission').value.trim() || $('#mission').placeholder,
-      tweet: parseTweet($('#tweet').value), x: parseX($('#x').value), tg: parseTg($('#tg').value), web: parseWeb($('#web').value),
+      tweet: UI.parse.tweet($('#tweet').value), x: UI.parse.x($('#x').value), tg: UI.parse.tg($('#tg').value), web: UI.parse.web($('#web').value),
       gpuPct: +split.value
     };
   }
@@ -126,7 +106,7 @@
     }
     setErr('tweet', d.tweet.ok ? '' : 'Paste a tweet link like x.com/you/status/123...'); ok = ok && d.tweet.ok;
     setErr('x', d.x.ok ? '' : 'Use @handle or an x.com profile link'); ok = ok && d.x.ok;
-    setErr('tg', d.tg.ok ? '' : 'Use a t.me link'); ok = ok && d.tg.ok;
+    setErr('tg', d.tg.ok ? '' : 'Use a t.me link or @group'); ok = ok && d.tg.ok;
     setErr('web', d.web.ok ? '' : 'That does not look like a website'); ok = ok && d.web.ok;
     return { ok, d };
   }
@@ -135,8 +115,10 @@
   function render() {
     const d = collect();
     const job = J[st.job];
-    $('#pSky').innerHTML = (st.image ? `<img class="pfp" src="${st.image}" alt="">` : `<img class="job" src="${job.art}" alt="">`) +
-      `<img class="bee-float" src="assets/bee-b.webp" alt="" style="left:10%;top:16%">`;
+    const sky = $('#pSky');
+    sky.style.background = st.bannerUrl ? `center/cover no-repeat url("${st.bannerUrl}")` : '';
+    sky.innerHTML = (st.logoUrl ? `<img class="pfp" src="${st.logoUrl}" alt="">` : `<img class="job" src="${job.art}" alt="">`) +
+      (st.bannerUrl ? '' : `<img class="bee-float" src="assets/bee-b.webp" alt="" style="left:10%;top:16%">`);
     $('#pT').textContent = '$' + (d.ticker || 'TICKER');
     $('#pN').textContent = d.name || 'your swarm';
     $('#pD').textContent = d.desc || job.label + '. ' + (d.mission || '');
@@ -149,42 +131,51 @@
     const hrs = Math.round(50000 * .003 * d.gpuPct / 100 / 2);
     $('#splitNote').textContent = `Rough guide: at $50K daily volume, 0.3% fees and $2 per GPU hour, that's about ${hrs} GPU hours a day.`;
 
-    // tweet chip
     const tc = $('#tweetChip');
-    if (d.tweet.ok && d.tweet.url) tc.innerHTML = `<div class="tweet-chip">${UI.I.x}<span>Tweet by @${SW.esc(d.tweet.user)} attached. It will show on your swarm page.</span></div>`;
-    else tc.innerHTML = '';
+    tc.innerHTML = d.tweet.ok && d.tweet.url ? `<div class="tweet-chip">${UI.I.x}<span>Tweet by @${SW.esc(d.tweet.user)} attached. It will show on your swarm page.</span></div>` : '';
 
-    const done = { img: !!st.image, name: d.name.length >= 2 && d.ticker.length >= 2, job: !!st.job, links: !!(d.tweet.url || d.x.url || d.tg.url || d.web.url) };
+    const done = { img: !!st.logo, name: d.name.length >= 2 && d.ticker.length >= 2, job: !!st.job, links: !!(d.tweet.url || d.x.url || d.tg.url || d.web.url) };
     document.querySelectorAll('#check li').forEach(li => li.classList.toggle('done', done[li.dataset.k]));
   }
-  render();
+
+  const pre = new URLSearchParams(location.search);
+  if (pre.get('name')) { name.value = pre.get('name').slice(0, 20); ticker.value = SW.tickerOf(name.value); }
+  sugg();
+  if (pre.get('job') && J[pre.get('job')]) pickJob(pre.get('job')); else render();
 
   /* ---------- launch ---------- */
-  $('#lx').addEventListener('submit', e => {
+  const go = $('#go');
+  $('#lx').addEventListener('submit', async e => {
     e.preventDefault();
+    if (st.busy) return;
     const { ok, d } = validate(true);
     if (!ok) {
       const bad = document.querySelector('.bad');
       if (bad) { bad.scrollIntoView({ behavior: 'smooth', block: 'center' }); bad.focus({ preventScroll: true }); }
       return UI.toast('Fix the highlighted fields first');
     }
-    let slug = SW.slugify(d.name), n = 2;
-    while (SW.get(slug)) slug = SW.slugify(d.name).slice(0, 13) + n++;
-    const s = {
-      slug, name: d.name, ticker: d.ticker, job: st.job, desc: d.desc, mission: d.mission,
-      image: st.image, tweet: d.tweet.url, x: d.x.url, tg: d.tg.url, web: d.web.url, gpuPct: d.gpuPct,
-      agents: 24 + SW.hash(d.name) % 40, gpu: 0, builds: 0, holders: 1, mcap: 4200, created: Date.now()
-    };
-    try { SW.upsert(s); }
-    catch { return UI.toast('Browser storage is full. Try a smaller image.'); }
-
-    const lo = $('#liftoff');
-    $('#liftT').textContent = s.name + ' is live';
-    lo.classList.add('on');
-    gsap.timeline({ onComplete: () => location.href = 'swarm.html?s=' + encodeURIComponent(slug) + '&new=1' })
-      .to(lo, { opacity: 1, duration: .35 })
-      .from('#liftoff img', { y: 220, scale: .8, duration: .9, ease: 'back.out(1.6)' }, 0)
-      .from('#liftoff p, #liftoff span', { y: 20, opacity: 0, stagger: .1, duration: .5 }, .3)
-      .to('#liftoff img', { y: -window.innerHeight, duration: .8, ease: 'power2.in' }, 1.6);
+    st.busy = true; go.disabled = true;
+    const label = go.textContent;
+    try {
+      go.textContent = st.logo || st.banner ? 'Uploading images...' : 'Launching...';
+      const [image, banner] = await Promise.all([Store.uploadImage(st.logo), Store.uploadImage(st.banner)]);
+      go.textContent = 'Launching...';
+      const { slug } = await Store.launch({
+        name: d.name, ticker: d.ticker, job: st.job, desc: d.desc, mission: d.mission, image, banner,
+        tweet: d.tweet.url, x: d.x.url, tg: d.tg.url, web: d.web.url, gpuPct: d.gpuPct
+      });
+      const lo = $('#liftoff');
+      $('#liftT').textContent = d.name + ' is live';
+      lo.classList.add('on');
+      gsap.timeline({ onComplete: () => location.href = 'swarm.html?s=' + encodeURIComponent(slug) + '&new=1' })
+        .to(lo, { opacity: 1, duration: .35 })
+        .from('#liftoff img', { y: 220, scale: .8, duration: .9, ease: 'back.out(1.6)' }, 0)
+        .from('#liftoff p, #liftoff span', { y: 20, opacity: 0, stagger: .1, duration: .5 }, .3)
+        .to('#liftoff img', { y: -window.innerHeight, duration: .8, ease: 'power2.in' }, 1.6);
+    } catch (er) {
+      st.busy = false; go.disabled = false; go.textContent = label;
+      const m = /quota|exceeded/i.test(er.message || '') && Store.mode === 'local' ? 'Browser storage is full. Try a smaller image.' : er.message;
+      UI.toast(m || 'Launch failed. Try again.');
+    }
   });
 })();

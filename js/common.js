@@ -35,7 +35,7 @@ window.UI = (() => {
 
   // art for a swarm: its own image if it has one, else its job's bee art
   function art(s, cls = '') {
-    if (s.image) return `<img class="pfp ${cls}" src="${s.image}" alt="${SW.esc(s.name)} logo">`;
+    if (s.image) return `<img class="pfp ${cls}" src="${SW.esc(s.image)}" alt="${SW.esc(s.name)} logo" loading="lazy">`;
     return `<img class="job ${cls}" src="${SW.JOBS[s.job].art}" alt="">`;
   }
 
@@ -47,5 +47,31 @@ window.UI = (() => {
   // keep links safe: only http(s)
   const safeUrl = u => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
 
-  return { I, nav, toast, art, linksHTML, safeUrl };
+  // link parsing shared by launch and manage. Each returns {ok, url}
+  const parse = {
+    tweet(v) {
+      v = (v || '').trim(); if (!v) return { ok: true, url: '' };
+      const m = v.match(/^(?:https?:\/\/)?(?:www\.|mobile\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status(?:es)?\/(\d{5,25})/i);
+      return m ? { ok: true, url: `https://x.com/${m[1]}/status/${m[2]}`, user: m[1], id: m[2] } : { ok: false };
+    },
+    x(v) {
+      v = (v || '').trim(); if (!v) return { ok: true, url: '' };
+      let m = v.match(/^@?([A-Za-z0-9_]{1,15})$/);
+      if (m) return { ok: true, url: 'https://x.com/' + m[1] };
+      m = v.match(/^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/?(?:\?.*)?$/i);
+      return m ? { ok: true, url: 'https://x.com/' + m[1] } : { ok: false };
+    },
+    tg(v) {
+      v = (v || '').trim(); if (!v) return { ok: true, url: '' };
+      const m = v.match(/^(?:https?:\/\/)?(?:t\.me|telegram\.me)\/([A-Za-z0-9_+]{3,64})\/?$/i) || v.match(/^@?([A-Za-z0-9_]{3,64})$/);
+      return m ? { ok: true, url: 'https://t.me/' + m[1] } : { ok: false };
+    },
+    web(v) {
+      v = (v || '').trim(); if (!v) return { ok: true, url: '' };
+      const u = safeUrl(/^https?:\/\//i.test(v) ? v.replace(/^http:/i, 'https:') : 'https://' + v);
+      return u && /\.[a-z]{2,}$/i.test(new URL(u).hostname) && !/[\s<>"]/.test(u) ? { ok: true, url: u } : { ok: false };
+    }
+  };
+
+  return { I, nav, toast, art, linksHTML, safeUrl, parse };
 })();

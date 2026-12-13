@@ -1,0 +1,201 @@
+/* One data layer for every page.
+   cloud mode: Supabase (shared swarms, jobs, outputs, live updates, image storage).
+   local mode: this browser's storage, used when config.js has no keys or Supabase can't load. */
+window.Store = (() => {
+  const C = window.SWARM_CONFIG || {};
+  let sb = null;
+  if (C.supabaseUrl && C.supabaseAnonKey && window.supabase && window.supabase.createClient) {
+    try { sb = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: false } }); } catch (e) { sb = null; }
+  }
+  const mode = sb ? 'cloud' : 'local';
+  const COLS = 'id,slug,name,ticker,job,descr,mission,image_url,banner_url,tweet,x,tg,web,gpu_pct,agents,gpu,builds,holders,mcap,paused,created_at';
+
+  /* ---------- small local helpers ---------- */
+  const ls = {
+    get: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch { return d; } },
+    set: (k, v) => localStorage.setItem(k, JSON.stringify(v))
+  };
+  const clientId = (() => {
+    let id = localStorage.getItem('swarm.client');
+    if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); localStorage.setItem('swarm.client', id); }
+    return id;
+  })();
+  const keys = () => ls.get('swarm.keys.v1', {});
+  const myKey = slug => keys()[slug] || '';
+  const setKey = (slug, key) => { const k = keys(); k[slug] = key; ls.set('swarm.keys.v1', k); };
+  const err = e => new Error((e && (e.message || e.error_description || e.details)) || 'Something went wrong');
+
+  const fromRow = r => ({
+    id: r.id, slug: r.slug, name: r.name, ticker: r.ticker, job: r.job, desc: r.descr || '', mission: r.mission || '',
+    image: r.image_url || '', banner: r.banner_url || '', tweet: r.tweet || '', x: r.x || '', tg: r.tg || '', web: r.web || '',
+    gpuPct: r.gpu_pct, agents: r.agents, gpu: +r.gpu, builds: r.builds, holders: r.holders, mcap: +r.mcap,
+    paused: !!r.paused, created: Date.parse(r.created_at), official: r.slug === 'swarm', yours: !!myKey(r.slug)
+  });
+  const examples = () => SW.SEED.filter(s => s.slug !== 'swarm').map(s => ({ ...s, example: true }));
+
+  /* ---------- swarms ---------- */
+  async function listSwarms() {
+    if (mode === 'local') return SW.all();
+    const { data, error } = await sb.from('swarms').select(COLS).order('created_at', { ascending: false }).limit(300);
+    if (error) throw err(error);
+    const real = data.map(fromRow);
+    // label the built-in examples clearly until the board has enough real swarms
+    return real.length < 9 ? [...real, ...examples().filter(e => !real.some(r => r.slug === e.slug))] : real;
+  }
+
+  async function getSwarm(slug) {
+    if (mode === 'local') return SW.get(slug) || null;
+    const { data, error } = await sb.from('swarms').select(COLS).eq('slug', slug).maybeSingle();
+    if (error) throw err(error);
+    if (data) return fromRow(data);
+    const ex = examples().find(e => e.slug === slug);
+    return ex || null;
+  }
+
+  // logos and banners: cloud uploads to the public bucket, local keeps a small data URL
+  async function uploadImage(blob) {
+    if (!blob) return '';
+    if (mode === 'local') return await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(blob); });
+    const ext = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif' }[blob.type] || 'webp';
+    const path = `u/${(crypto.randomUUID ? crypto.randomUUID() : Date.now() + '' + Math.random()).replace(/[^a-z0-9-]/gi, '')}.${ext}`;
+    const { error } = await sb.storage.from('swarm-media').upload(path, blob, { contentType: blob.type || 'image/webp', cacheControl: '31536000', upsert: false });
+    if (error) throw err(error);
+    return sb.storage.from('swarm-media').getPublicUrl(path).data.publicUrl;
+  }
+
+  async function launch(d) {
+    if (mode === 'local') {
+      let slug = SW.slugify(d.name), n = 2;
+      while (SW.get(slug)) slug = SW.slugify(d.name).slice(0, 13) + n++;
+      const key = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+      SW.upsert({
+        slug, name: d.name, ticker: d.ticker, job: d.job, desc: d.desc, mission: d.mission, image: d.image, banner: d.banner,
+        tweet: d.tweet, x: d.x, tg: d.tg, web: d.web, gpuPct: d.gpuPct, agents: 24 + SW.hash(d.name) % 40,
+        gpu: 0, builds: 0, holders: 1, mcap: 4200, created: Date.now()
+      });
+      setKey(slug, key);
+      return { slug, key };
+    }
+    const { data, error } = await sb.rpc('launch_swarm', { p: {
+      name: d.name, ticker: d.ticker, job: d.job, descr: d.desc, mission: d.mission, image_url: d.image, banner_url: d.banner,
+      tweet: d.tweet, x: d.x, tg: d.tg, web: d.web, gpu_pct: d.gpuPct } });
+    if (error) throw err(error);
+    setKey(data.slug, data.edit_key);
+    return { slug: data.slug, key: data.edit_key };
+  }
+
+  async function checkKey(slug, key) {
+    if (!key) return false;
+    if (mode === 'local') return myKey(slug) === key || (!!SW.mine().find(s => s.slug === slug) && !myKey(slug));
+    const { data, error } = await sb.rpc('check_key', { p_slug: slug, p_key: key });
+    if (error) throw err(error);
+    return !!data;
+  }
+
+  async function update(slug, key, patch) {
+    if (mode === 'local') {
+      const list = SW.mine(); const s = list.find(x => x.slug === slug);
+      if (!s) throw new Error('Swarm not found in this browser');
+      Object.assign(s, patch); localStorage.setItem('swarm.mine.v1', JSON.stringify(list));
+      return true;
+    }
+    const p = {};
+    const map = { desc: 'descr', mission: 'mission', image: 'image_url', banner: 'banner_url', tweet: 'tweet', x: 'x', tg: 'tg', web: 'web', paused: 'paused' };
+    for (const k in patch) if (map[k]) p[map[k]] = patch[k];
+    const { error } = await sb.rpc('update_swarm', { p_slug: slug, p_key: key, p });
+    if (error) throw err(error);
+    return true;
+  }
+
+  /* ---------- jobs and outputs ---------- */
+  const localOuts = slug => ls.get('swarm.out.v1', {})[slug] || [];
+  function saveLocalOut(slug, o) {
+    const all = ls.get('swarm.out.v1', {}); all[slug] = [o, ...(all[slug] || [])].slice(0, 24);
+    try { ls.set('swarm.out.v1', all); } catch { /* storage full: keep going */ }
+  }
+
+  async function listOutputs(s) {
+    if (mode === 'local' || s.example) return localOuts(s.slug);
+    const { data, error } = await sb.from('outputs').select('id,kind,input,data,engine,job_id,created_at').eq('swarm_id', s.id).order('created_at', { ascending: false }).limit(24);
+    if (error) throw err(error);
+    return data.map(o => ({ id: o.id, kind: o.kind, input: o.input, data: o.data, engine: o.engine, job: o.job_id, created: Date.parse(o.created_at) }));
+  }
+
+  async function listJobs(s) {
+    if (mode === 'local' || s.example) return [];
+    const since = new Date(Date.now() - 30 * 60e3).toISOString();
+    const { data, error } = await sb.from('jobs').select('id,input,status,engine,error,created_at,updated_at').eq('swarm_id', s.id).gte('created_at', since).order('created_at', { ascending: false }).limit(30);
+    if (error) throw err(error);
+    return data;
+  }
+
+  // cloud: the job goes in the database and everyone watching sees it
+  async function addJob(s, input) {
+    if (mode === 'local' || s.example) return { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 6), input, status: 'queued', local: true };
+    const { data, error } = await sb.rpc('add_job', { p_slug: s.slug, p_input: input, p_client: clientId });
+    if (error) throw err(error);
+    return data;
+  }
+
+  // ask the job runner (edge function) to take it. Returns 'ai' if it did, 'template' if the browser should.
+  async function runJob(job) {
+    if (mode === 'local' || job.local) return 'template';
+    try {
+      const { data, error } = await sb.functions.invoke('run-job', { body: { job_id: job.id } });
+      if (error || !data) return 'template';
+      return data.engine === 'ai' ? 'ai' : 'template';
+    } catch { return 'template'; }
+  }
+
+  async function stepJob(job, status) {
+    if (mode === 'local' || job.local) return true;
+    const { error } = await sb.rpc('step_job', { p_job: job.id, p_client: clientId, p_status: status });
+    return !error;
+  }
+
+  async function shipJob(s, job, data) {
+    const out = { id: job.id, kind: s.job, input: job.input, data, engine: 'template', created: Date.now(), job: job.id };
+    if (mode === 'local' || job.local) { saveLocalOut(s.slug, out); return out; }
+    const { data: r, error } = await sb.rpc('ship_job', { p_job: job.id, p_client: clientId, p_data: data });
+    if (error) throw err(error);
+    out.id = r.output_id;
+    return out;
+  }
+
+  // live updates for one swarm
+  function subscribe(s, { onJob, onOutput }) {
+    if (mode === 'local' || s.example) return () => {};
+    const ch = sb.channel('swarm-' + s.id)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'jobs', filter: 'swarm_id=eq.' + s.id }, p => onJob && onJob(p.new))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'outputs', filter: 'swarm_id=eq.' + s.id }, p => {
+        const o = p.new; if (o.hidden) return;
+        onOutput && onOutput({ id: o.id, kind: o.kind, input: o.input, data: o.data, engine: o.engine, job: o.job_id, created: Date.parse(o.created_at) });
+      })
+      .subscribe();
+    return () => sb.removeChannel(ch);
+  }
+
+  /* ---------- votes and reports ---------- */
+  async function votes(s) {
+    const mine = ls.get('swarm.vote.' + s.slug, null);
+    if (mode === 'local' || s.example) return { counts: null, mine };
+    const { data, error } = await sb.from('votes').select('option').eq('swarm_id', s.id).limit(5000);
+    if (error) return { counts: null, mine };
+    const counts = Array(10).fill(0); data.forEach(v => counts[v.option]++);
+    return { counts, mine };
+  }
+  async function vote(s, i) {
+    ls.set('swarm.vote.' + s.slug, i);
+    if (mode === 'local' || s.example) return true;
+    const { error } = await sb.rpc('cast_vote', { p_slug: s.slug, p_option: i, p_voter: clientId });
+    return !error;
+  }
+  async function report(s, outputId, reason) {
+    if (mode === 'local' || s.example) return true;
+    const { error } = await sb.rpc('report_item', { p_slug: s.slug, p_output: outputId || null, p_reason: reason || '' });
+    return !error;
+  }
+
+  return { mode, clientId, myKey, setKey, listSwarms, getSwarm, uploadImage, launch, checkKey, update,
+           listOutputs, listJobs, addJob, runJob, stepJob, shipJob, subscribe, votes, vote, report };
+})();

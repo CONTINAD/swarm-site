@@ -12,13 +12,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css?v=5">
-<link rel="stylesheet" href="css/app.css?v=1">
+<link rel="stylesheet" href="css/app.css?v=2">
 </head>
 <body class="app">
 <header id="nav"></header>
 
 <main id="main">
-  <section class="band">
+  <section class="band" id="band">
     <img class="band-cloud bc1" src="assets/cloud-a.webp" alt="" aria-hidden="true">
     <img class="band-cloud bc2" src="assets/cloud-b.webp" alt="" aria-hidden="true">
     <img class="bee-float" src="assets/bee-a.webp" alt="" aria-hidden="true" style="right:27%;top:92px;width:58px">
@@ -46,6 +46,8 @@
     <div class="stat"><p class="stat-num" id="kBuilds">0</p><p class="stat-label">things shipped</p></div>
   </div>
 
+  <div class="wrapx" id="own"></div>
+
   <div class="sw-grid">
     <div class="sw-main">
       <section class="panel" aria-labelledby="h-ask">
@@ -61,7 +63,7 @@
 
       <section class="panel" aria-labelledby="h-board">
         <h2 id="h-board">Working now</h2>
-        <p class="hint">Every request goes plan, build, test, ship. Yours are outlined in honey.</p>
+        <p class="hint">Every request goes plan, build, test, ship. Yours are outlined in honey. The grey "swarm" cards are a preview animation.</p>
         <div class="board" id="board">
           <div class="col" data-st="0"><h3>Plan <i>0</i></h3><div></div></div>
           <div class="col" data-st="1"><h3>Build <i>0</i></h3><div></div></div>
@@ -106,9 +108,12 @@
 </main>
 
 <script src="vendor/gsap.min.js"></script>
-<script src="js/data.js?v=1"></script>
-<script src="js/common.js?v=1"></script>
-<script src="js/outputs.js?v=1"></script>
-<script src="js/swarm.js?v=1"></script>
+<script src="vendor/supabase.js"></script>
+<script src="js/config.js?v=2"></script>
+<script src="js/data.js?v=2"></script>
+<script src="js/common.js?v=2"></script>
+<script src="js/store.js?v=2"></script>
+<script src="js/outputs.js?v=2"></script>
+<script src="js/swarm.js?v=2"></script>
 </body>
 </html>
