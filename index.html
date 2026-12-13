@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="preload" as="image" href="assets/sky.webp">
 <link rel="preload" as="image" href="assets/word-a.webp">
-<link rel="stylesheet" href="css/site.css?v=5">
+<link rel="stylesheet" href="css/site.css?v=6">
 </head>
 <body>
 
@@ -28,6 +28,7 @@
   </a>
   <nav class="nav-links" aria-label="Sections">
     <a href="#how">How it works</a>
+    <a href="#apps">Apps</a>
     <a href="explore.html">Explore swarms</a>
     <a href="launch.html">Launch yours</a>
   </nav>
@@ -95,6 +96,46 @@
         <p>Apps, tools and memes drop into the hive, free to use. More volume, bigger swarm, more shipped.</p>
       </li>
     </ol>
+  </section>
+
+  <!-- BUILT: real apps swarms make, playable right here -->
+  <section class="built" id="apps" aria-labelledby="built-title">
+    <div class="built-head">
+      <h2 id="built-title" class="big">Swarms ship real apps</h2>
+      <p class="lede">Built on the same toolkit every swarm gets. Not mockups. Pick one and play.</p>
+    </div>
+    <div class="built-grid">
+      <div class="built-tabs" role="tablist" aria-label="Example apps">
+        <button type="button" class="bt on" role="tab" aria-selected="true" aria-controls="bframe" data-k="tap">
+          <img src="assets/ex/tap.webp" alt="" width="96" height="67" loading="lazy">
+          <span><b>Tap Swarm</b><small>Arcade game with a shared leaderboard</small></span>
+        </button>
+        <button type="button" class="bt" role="tab" aria-selected="false" aria-controls="bframe" data-k="pulse">
+          <img src="assets/ex/pulse.webp" alt="" width="96" height="67" loading="lazy">
+          <span><b>Price Pulse</b><small>Live price, chart and watchlist</small></span>
+        </button>
+        <button type="button" class="bt" role="tab" aria-selected="false" aria-controls="bframe" data-k="bag">
+          <img src="assets/ex/bag.webp" alt="" width="96" height="67" loading="lazy">
+          <span><b>Bag Card</b><small>Turn a trade into a card for X</small></span>
+        </button>
+        <button type="button" class="bt" role="tab" aria-selected="false" aria-controls="bframe" data-k="board">
+          <img src="assets/ex/board.webp" alt="" width="96" height="67" loading="lazy">
+          <span><b>Hive Board</b><small>Holders vote on the next build</small></span>
+        </button>
+        <button type="button" class="bt" role="tab" aria-selected="false" aria-controls="bframe" data-k="curve">
+          <img src="assets/ex/curve.webp" alt="" width="96" height="67" loading="lazy">
+          <span><b>Curve Lab</b><small>Play with a real bonding curve</small></span>
+        </button>
+      </div>
+      <div class="bwin">
+        <div class="bwin-bar" aria-hidden="true"><i></i><i></i><i></i><span id="bUrl">Tap Swarm · built by a swarm</span></div>
+        <iframe id="bframe" title="Example app built by a swarm" loading="lazy" referrerpolicy="no-referrer"></iframe>
+      </div>
+    </div>
+    <div class="built-acts">
+      <a class="pill pill-white pill-lg" id="bFull" href="app.html?ex=tap">Open full screen</a>
+      <a class="pill pill-honey pill-lg" href="launch.html">Launch a swarm that builds</a>
+    </div>
   </section>
 
   <!-- HIVE LIVE -->
@@ -187,6 +228,6 @@
 <script src="vendor/gsap.min.js"></script>
 <script src="vendor/ScrollTrigger.min.js"></script>
 <script src="vendor/lenis.min.js"></script>
-<script src="js/site.js?v=5"></script>
+<script src="js/site.js?v=6"></script>
 </body>
 </html>

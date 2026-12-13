@@ -76,7 +76,9 @@
   const canPrompt = !(s.who === 'owner' && !isOwner) && !(s.paused && !key && Store.mode === 'cloud') && !(s.paused && Store.mode === 'local' && !s.yours);
   $('#askHint').textContent = s.mission ? `${s.mission} Ask for anything: an app, a meme, posts, research, a write-up.` : 'Ask for anything: an app, a meme, posts, research, a write-up.';
   askIn.placeholder = `Tell ${s.name} what to make. ${job.placeholder ? 'e.g. ' + job.placeholder : ''}`;
-  const ideas = (s.prompts && s.prompts.length ? s.prompts : job.examples).slice(0, 6);
+  // default ideas lean ambitious: any swarm that may build apps gets a couple of real app ideas too
+  const BIG = ['a tap game with a holder leaderboard', 'an idea board holders vote on'];
+  const ideas = (s.prompts && s.prompts.length ? s.prompts : [...job.examples.slice(0, 4), ...(s.job !== 'apps' && s.kinds.includes('apps') ? BIG : [])]).slice(0, 6);
   $('#askSugg').innerHTML = ideas.map(x => `<button type="button">${SW.esc(x)}</button>`).join('');
   $('#askSugg').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') { askIn.value = e.target.textContent; grow(); askIn.focus(); } });
   function renderKinds() {
@@ -411,10 +413,16 @@
     const note = document.createElement('p'); note.className = 'ex-note';
     note.textContent = isOwner ? 'Examples of what this swarm makes. Send its first job above.' : 'Examples of what this swarm makes. Be the first to send it a job.';
     gallery.appendChild(note); exampleEls.push(note);
-    const ex = s.job === 'research' ? job.examples.slice(0, 1) : job.examples.slice(0, 2);
+    const appsOk = s.job === 'apps' || (Array.isArray(s.kinds) && s.kinds.includes('apps'));
+    const ex = s.job === 'research' ? job.examples.slice(0, 1) : s.job === 'apps' ? [] : job.examples.slice(0, 2);
     for (const x of ex) {
       const data = await OUT.template(s.job, x, s);
       const el = await OUT.render({ kind: s.job, input: x, data, example: true }, s);
+      gallery.appendChild(el); exampleEls.push(el);
+    }
+    // real, playable example builds: the bar for what a swarm makes
+    for (const key of (s.job === 'apps' ? ['tap', 'pulse', 'board'] : appsOk ? ['tap'] : [])) {
+      const el = await OUT.render({ kind: 'apps', input: '', data: { showcase: key }, example: true }, s);
       gallery.appendChild(el); exampleEls.push(el);
     }
   }

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bag Card</title>
+<style>
+:root{--honey:#f6b300;--ink:#0f2238;--ink2:#3b5574;--ink3:#6f86a3}
+*{box-sizing:border-box;margin:0}
+body{font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;color:var(--ink);background:#eaf5ff;min-height:100vh;padding:16px 14px 30px}
+.wrap{max-width:880px;margin:0 auto;display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:640px){.wrap{grid-template-columns:1fr}}
+.panel{background:#fff;border-radius:26px;padding:18px;box-shadow:0 18px 40px rgba(15,34,56,.1)}
+h1{font-size:30px;letter-spacing:-.02em}
+.sub{color:var(--ink2);font-weight:800;font-size:14px;margin-top:2px}
+label{display:block;margin-top:12px;font-size:13px;font-weight:900;color:var(--ink2)}
+.in{display:flex;gap:6px;margin-top:5px}
+input,select{width:100%;min-width:0;height:46px;border-radius:14px;border:2px solid #e3ecf5;background:#fbfdff;padding:0 12px;font-weight:800;font-size:16px;font-family:inherit;color:var(--ink)}
+input:focus{outline:none;border-color:var(--honey)}
+button{font-family:inherit;cursor:pointer}
+.mini{flex:none;height:46px;padding:0 14px;border:0;border-radius:14px;background:var(--honey);font-weight:900;font-size:14px;color:var(--ink)}
+.seg{display:flex;gap:6px;margin-top:5px}
+.seg button{flex:1;height:38px;border:0;border-radius:12px;background:#eef3f8;font-weight:900;font-size:13px;color:var(--ink2)}
+.seg button.on{background:var(--ink);color:#fff}
+.hint{font-size:12px;font-weight:800;color:var(--ink3);margin-top:6px;min-height:15px}
+.out{position:relative}
+.out img{display:block;width:100%;border-radius:22px;box-shadow:0 24px 60px rgba(15,34,56,.22);background:#3aa6f2}
+.save{margin-top:10px;text-align:center;font-size:13px;font-weight:800;color:var(--ink2)}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.sum div{background:#fff;border-radius:16px;padding:10px 12px;box-shadow:0 8px 18px rgba(15,34,56,.06)}
+.sum b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.sum span{font-size:12px;font-weight:800;color:var(--ink3)}
+</style></head><body><div class="wrap">
+<div class="panel">
+  <h1>Bag Card</h1><p class="sub">Your trade as a card worth posting.</p>
+  <label for="coin">Coin</label>
+  <div class="in"><input id="coin" placeholder="Ticker" maxlength="14"><button class="mini" id="look">Live mc</button></div>
+  <p class="hint" id="lh"></p>
+  <label for="entry">Bought at (market cap)</label><div class="in"><input id="entry" inputmode="decimal" value="42K"></div>
+  <label for="now">Now (market cap)</label><div class="in"><input id="now" inputmode="decimal" value="1.2M"></div>
+  <label for="size">Put in</label><div class="in"><input id="size" inputmode="decimal" value="1.5"><select id="unit" style="width:92px;padding:0 8px"><option>SOL</option><option>USD</option></select></div>
+  <label>Card style</label><div class="seg" id="style"><button type="button" class="on" data-s="sky">Sky</button><button type="button" data-s="night">Night</button><button type="button" data-s="honey">Honey</button></div>
+  <label for="who">Your name on the card</label><div class="in"><input id="who" maxlength="18" placeholder="anon"></div>
+</div>
+<div>
+  <div class="out"><img id="card" alt="Your bag card"></div>
+  <p class="save">Right-click or long-press the card to save it.</p>
+  <div class="sum"><div><b id="sx">-</b><span>multiple</span></div><div><b id="sp">-</b><span>profit</span></div><div><b id="sv">-</b><span>bag now</span></div></div>
+</div>
+</div>
+<script>
+(() => {
+  const S = window.swarm || { coin: { ticker: 'SWARM' }, market: async () => null, save: async () => {}, load: async () => null };
+  const $ = id => document.getElementById(id);
+  const parse = v => { const m = String(v).trim().toUpperCase().replace(/[$,\s]/g, '').match(/^([0-9]*\.?[0-9]+)([KMB]?)$/); if (!m) return NaN; return +m[1] * ({ K: 1e3, M: 1e6, B: 1e9 }[m[2]] || 1); };
+  const short = n => !isFinite(n) ? '-' : n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : n.toFixed(n < 10 ? 2 : 0);
+  let style = 'sky', solUsd = 150;
+  $('coin').value = S.coin.ticker || 'SWARM';
+  S.load('bag').then(v => { if (v) for (const k of ['coin', 'entry', 'now', 'size', 'who']) if (v[k]) $(k).value = v[k]; if (v && v.unit) $('unit').value = v.unit; if (v && v.style) setStyle(v.style); draw(); });
+  S.market('SOL').then(m => { if (m && m.price > 1) { solUsd = m.price; draw(); } }).catch(() => {});
+
+  $('look').onclick = async () => {
+    const q = $('coin').value.trim(); if (!q) return; $('lh').textContent = 'Looking up ' + q + '...';
+    try { const m = await S.market(q); if (!m || !m.mc) { $('lh').textContent = 'No live market found.'; return; } $('now').value = short(m.mc); $('coin').value = m.symbol; $('lh').textContent = `Live: ${m.name} at $${short(m.mc)} market cap.`; draw(); }
+    catch (e) { $('lh').textContent = e.message || 'Could not reach the data feed.'; }
+  };
+  function setStyle(s) { style = s; document.querySelectorAll('#style button').forEach(b => b.classList.toggle('on', b.dataset.s === s)); }
+  $('style').onclick = e => { const b = e.target.closest('button'); if (b) { setStyle(b.dataset.s); draw(); } };
+  for (const id of ['coin', 'entry', 'now', 'size', 'unit', 'who']) $(id).addEventListener('input', () => draw());
+
+  const THEMES = {
+    sky: { a: '#2f9cec', b: '#9ad8ff', ink: '#0f2238', big: '#ffffff', acc: '#f6b300', sub: 'rgba(255,255,255,.9)' },
+    night: { a: '#0f2238', b: '#24456e', ink: '#ffffff', big: '#f6b300', acc: '#f6b300', sub: 'rgba(255,255,255,.75)' },
+    honey: { a: '#f6b300', b: '#ffe08a', ink: '#0f2238', big: '#0f2238', acc: '#ffffff', sub: 'rgba(15,34,56,.75)' }
+  };
+  function bee(g, x, y, s, rot) {
+    g.save(); g.translate(x, y); g.rotate(rot);
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(-s * .15, -s * .62, s * .42, s * .26, -.6, 0, 7); g.fill(); g.beginPath(); g.ellipse(s * .2, -s * .6, s * .38, s * .24, .5, 0, 7); g.fill();
+    g.fillStyle = '#f6b300'; g.beginPath(); g.ellipse(0, 0, s * .78, s * .58, 0, 0, 7); g.fill();
+    g.save(); g.clip(); g.fillStyle = '#0f2238'; for (const k of [-.38, -.05, .28]) g.fillRect(s * k - s * .07, -s, s * .14, s * 2); g.restore();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(s * .5, -s * .14, s * .2, 0, 7); g.fill(); g.fillStyle = '#0f2238'; g.beginPath(); g.arc(s * .56, -s * .14, s * .1, 0, 7); g.fill();
+    g.restore();
+  }
+  let pending = 0;
+  function draw() { cancelAnimationFrame(pending); pending = requestAnimationFrame(render); }
+  function render() {
+    const entry = parse($('entry').value), now = parse($('now').value), size = parse($('size').value), unit = $('unit').value;
+    const x = now / entry, usdIn = unit === 'SOL' ? size * solUsd : size, bagNow = usdIn * x, profit = bagNow - usdIn;
+    const ok = isFinite(x) && x > 0 && isFinite(usdIn);
+    $('sx').textContent = ok ? x.toFixed(x < 10 ? 2 : 1) + 'x' : '-';
+    $('sp').textContent = ok ? (profit >= 0 ? '+$' : '-$') + short(Math.abs(profit)) : '-';
+    $('sv').textContent = ok ? '$' + short(bagNow) : '-';
+    S.save('bag', { coin: $('coin').value, entry: $('entry').value, now: $('now').value, size: $('size').value, unit, who: $('who').value, style });
+
+    const W = 1200, H = 675, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), T = THEMES[style];
+    const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, T.a); bg.addColorStop(1, T.b); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // sunburst
+    g.save(); g.translate(930, 340); g.globalAlpha = .12; g.fillStyle = '#fff';
+    for (let i = 0; i < 18; i++) { g.rotate(Math.PI / 9); g.beginPath(); g.moveTo(0, 0); g.lineTo(900, -70); g.lineTo(900, 70); g.fill(); }
+    g.restore();
+    // clouds
+    g.fillStyle = style === 'night' ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.55)';
+    for (const [cx, cy, r] of [[120, 610, 120], [260, 640, 90], [1040, 620, 130], [900, 650, 90]]) { g.beginPath(); g.ellipse(cx, cy, r * 1.6, r * .6, 0, 0, 7); g.fill(); }
+    bee(g, 960, 300, 120, -.2); bee(g, 1110, 170, 54, .3); bee(g, 820, 520, 40, -.5); bee(g, 1080, 480, 34, .2);
+    const F = 'ui-rounded,"SF Pro Rounded","Nunito",system-ui,sans-serif';
+    g.fillStyle = T.ink; g.globalAlpha = .9; g.font = `900 38px ${F}`; g.fillText('$' + ($('coin').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'COIN'), 70, 110);
+    g.globalAlpha = 1;
+    const xs = ok ? (x >= 1000 ? Math.round(x) : x.toFixed(x < 10 ? 2 : 1)) + 'x' : '?x';
+    let fs = 230; g.font = `900 ${fs}px ${F}`; while (g.measureText(xs).width > 660 && fs > 90) { fs -= 10; g.font = `900 ${fs}px ${F}`; }
+    g.save(); g.shadowColor = 'rgba(15,34,56,.28)'; g.shadowBlur = 30; g.shadowOffsetY = 10; g.fillStyle = ok && x < 1 ? '#ff6b5e' : T.big; g.fillText(xs, 62, 120 + fs * .9); g.restore();
+    const y2 = 120 + fs * .9 + 70;
+    g.font = `800 36px ${F}`; g.fillStyle = T.sub;
+    g.fillText(ok ? `$${short(entry)}  to  $${short(now)} mc` : 'Fill in your numbers', 70, y2);
+    if (ok) {
+      const pl = (profit >= 0 ? '+$' : '-$') + short(Math.abs(profit));
+      g.font = `900 44px ${F}`; const pw = g.measureText(pl).width + 56;
+      g.fillStyle = profit >= 0 ? (style === 'honey' ? '#0f2238' : '#f6b300') : '#ff6b5e'; g.beginPath(); g.roundRect(70, y2 + 30, pw, 74, 37); g.fill();
+      g.fillStyle = profit >= 0 && style !== 'honey' ? '#0f2238' : '#fff'; g.fillText(pl, 98, y2 + 82);
+    }
+    g.font = `800 26px ${F}`; g.fillStyle = T.sub;
+    const who = $('who').value.trim().slice(0, 18) || 'anon';
+    g.fillText(`${who}  ·  made with the $${S.coin.ticker || 'SWARM'} swarm`, 70, H - 48);
+    $('card').src = c.toDataURL('image/png');
+  }
+  draw();
+})();
+</script></body></html>

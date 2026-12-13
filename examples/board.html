@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hive Board</title>
+<style>
+:root{--honey:#f6b300;--ink:#0f2238;--ink2:#3b5574;--ink3:#6f86a3}
+*{box-sizing:border-box;margin:0}
+body{font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;color:var(--ink);background:linear-gradient(180deg,#ffd45a,#ffeaa8 40%,#fff8e1);min-height:100vh;padding:18px 14px 30px}
+.wrap{max-width:600px;margin:0 auto}
+h1{font-size:36px;letter-spacing:-.02em;line-height:1}
+.sub{color:var(--ink2);font-weight:800;font-size:15px;margin-top:6px}
+form{margin-top:14px;background:#fff;border-radius:22px;padding:8px;display:flex;gap:8px;box-shadow:0 14px 30px rgba(120,80,0,.12)}
+input{flex:1;min-width:0;height:48px;border:0;padding:0 12px;font-weight:800;font-size:16px;font-family:inherit;color:var(--ink);background:transparent}
+input:focus{outline:none}
+button{font-family:inherit;cursor:pointer}
+.add{height:48px;padding:0 18px;border:0;border-radius:16px;background:var(--ink);color:#fff;font-weight:900;font-size:15px}
+.msg{min-height:18px;margin:8px 4px 0;font-size:13px;font-weight:800;color:var(--ink2)}
+.tabs{display:flex;gap:6px;margin-top:10px}
+.tabs button{height:34px;padding:0 14px;border:0;border-radius:999px;background:rgba(255,255,255,.7);font-weight:900;font-size:13px;color:var(--ink2)}
+.tabs button.on{background:var(--ink);color:#fff}
+ol{list-style:none;padding:0;margin-top:12px;display:grid;gap:10px}
+li{position:relative;background:#fff;border-radius:20px;padding:14px 14px 14px 76px;box-shadow:0 10px 24px rgba(120,80,0,.08);overflow:hidden;min-height:76px}
+li .bar{position:absolute;left:0;bottom:0;height:5px;background:var(--honey);border-radius:0 4px 4px 0;transition:width .6s ease}
+li .v{position:absolute;left:12px;top:12px;width:52px;height:52px;border-radius:16px;border:0;background:#fff4d1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;color:var(--ink);transition:transform .15s}
+li .v:active{transform:scale(.92)}
+li .v.done{background:var(--honey)}
+li .v svg{width:16px;height:16px}
+li .v b{font-size:17px;line-height:1;font-variant-numeric:tabular-nums}
+li p{font-weight:800;font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+li small{display:block;margin-top:4px;color:var(--ink3);font-weight:800;font-size:12px}
+li.lead{box-shadow:0 0 0 3px var(--honey),0 10px 24px rgba(120,80,0,.12)}
+.empty{text-align:center;padding:30px;color:var(--ink2);font-weight:800}
+.foot{margin-top:16px;text-align:center;font-size:12px;font-weight:800;color:var(--ink3)}
+</style></head><body><div class="wrap">
+<h1>What should the swarm build next?</h1>
+<p class="sub" id="sub">Post an idea. Vote on the best ones. The top idea is what the swarm builds next.</p>
+<form id="f"><input id="idea" maxlength="120" placeholder="a raid tracker for our X posts" autocomplete="off"><button class="add">Post idea</button></form>
+<p class="msg" id="msg"></p>
+<div class="tabs" id="tabs"><button type="button" class="on" data-t="top">Top</button><button type="button" data-t="new">New</button></div>
+<ol id="list"><li class="empty">Loading the board...</li></ol>
+<p class="foot">Everyone sees the same board. One vote per idea per device.</p>
+</div>
+<script>
+(() => {
+  const S = window.swarm || (() => { const k = 'hb.'; const g = (x, d) => { try { return JSON.parse(localStorage.getItem(k + x)) ?? d; } catch { return d; } };
+    return { coin: { ticker: 'SWARM', demo: true }, save: async (a, b) => localStorage.setItem(k + a, JSON.stringify(b)), load: async a => g(a, null),
+      add: async (l, o) => { const a = g('l.' + l, []); a.unshift({ data: o, score: null, at: Date.now() }); localStorage.setItem(k + 'l.' + l, JSON.stringify(a)); },
+      list: async (l, o = {}) => g('l.' + l, []).slice(0, o.limit || 20) }; })();
+  const $ = id => document.getElementById(id);
+  $('sub').textContent = `Post an idea for the $${S.coin.ticker} swarm. Vote on the best. The top idea is what it builds next.`;
+  let ideas = [], votes = {}, mine = new Set(), tab = 'top', busy = false;
+  const keyOf = d => d && d.k ? String(d.k).slice(0, 40) : '';
+  const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : Math.floor(s / 86400) + 'd ago'; };
+  S.load('voted').then(v => { if (Array.isArray(v)) mine = new Set(v); render(); });
+
+  async function load() {
+    try {
+      const [is, vs] = await Promise.all([S.list('ideas', { limit: 100 }), S.list('votes', { limit: 100 })]);
+      const seen = new Set(); ideas = [];
+      for (const r of is) { const k = keyOf(r.data); if (!k || seen.has(k) || !r.data.text) continue; seen.add(k); ideas.push({ k, text: String(r.data.text).slice(0, 120), at: r.at }); }
+      votes = {}; for (const r of vs) { const k = keyOf(r.data); if (k) votes[k] = (votes[k] || 0) + 1; }
+      render();
+    } catch (e) { $('list').innerHTML = `<li class="empty">${(e && e.message) || 'The board is resting. Try again soon.'}</li>`; }
+  }
+  function render() {
+    const el = $('list');
+    if (!ideas.length) { el.innerHTML = '<li class="empty">No ideas yet. Post the first one.</li>'; return; }
+    const list = ideas.map(i => ({ ...i, n: (votes[i.k] || 0) + (mine.has(i.k) && !votes[i.k] ? 1 : 0) }));
+    list.sort(tab === 'top' ? (a, b) => b.n - a.n || b.at - a.at : (a, b) => b.at - a.at);
+    const max = Math.max(1, ...list.map(i => i.n));
+    el.innerHTML = '';
+    list.forEach((i, idx) => {
+      const li = document.createElement('li'); if (tab === 'top' && idx === 0 && i.n > 0) li.className = 'lead';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'v' + (mine.has(i.k) ? ' done' : ''); btn.setAttribute('aria-label', 'Vote for this idea');
+      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg><b></b>';
+      btn.querySelector('b').textContent = i.n;
+      btn.onclick = () => vote(i.k, btn);
+      const p = document.createElement('p'); p.textContent = i.text;
+      const sm = document.createElement('small'); sm.textContent = (tab === 'top' && idx === 0 && i.n > 0 ? 'Leading · ' : '') + ago(i.at);
+      const bar = document.createElement('i'); bar.className = 'bar'; bar.style.width = (i.n / max * 100) + '%';
+      li.append(btn, p, sm, bar); el.appendChild(li);
+    });
+  }
+  async function vote(k, btn) {
+    if (mine.has(k) || busy) return; busy = true;
+    const send = async (tries) => {
+      try { await S.add('votes', { k }); mine.add(k); S.save('voted', [...mine].slice(-300)); votes[k] = (votes[k] || 0) + 1; render(); }
+      catch (e) { if (tries > 0 && /slow down/i.test(e.message || '')) { await new Promise(r => setTimeout(r, 1700)); return send(tries - 1); } $('msg').textContent = e.message || 'Could not vote right now.'; }
+    };
+    btn.classList.add('done'); await send(2);
+    busy = false;
+  }
+  $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); render(); };
+  $('f').onsubmit = async e => {
+    e.preventDefault(); const text = $('idea').value.trim().replace(/\s+/g, ' ');
+    if (text.length < 4) { $('msg').textContent = 'Say a bit more.'; return; }
+    if (ideas.some(i => i.text.toLowerCase() === text.toLowerCase())) { $('msg').textContent = 'That one is already on the board. Vote for it.'; return; }
+    $('msg').textContent = 'Posting...';
+    const k = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    try { await S.add('ideas', { k, text }); ideas.unshift({ k, text, at: Date.now() }); $('idea').value = ''; $('msg').textContent = 'Posted. Now get people to vote.'; tab = 'new'; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === 'new')); render(); }
+    catch (er) { $('msg').textContent = er.message || 'Could not post. Try again in a bit.'; }
+  };
+  if (S.coin.demo) document.querySelector('.foot').textContent = 'Demo build: this board lives on your device. On a live swarm every holder sees the same board.';
+  load(); setInterval(() => { if (!document.hidden) load(); }, 15000);
+})();
+</script></body></html>

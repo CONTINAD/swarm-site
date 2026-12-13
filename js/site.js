@@ -256,4 +256,18 @@
     });
     card.parentElement.addEventListener('pointerleave', () => { card.style.transform = ''; });
   }
+
+  /* ---------- built: load the example app only when it scrolls near, swap on tab ---------- */
+  (() => {
+    const frame = document.getElementById('bframe'); if (!frame) return;
+    const NAMES = { tap: 'Tap Swarm', pulse: 'Price Pulse', bag: 'Bag Card', board: 'Hive Board', curve: 'Curve Lab' };
+    let cur = 'tap', loaded = false;
+    const show = k => { cur = k; frame.src = 'examples/' + k + '.html'; document.getElementById('bUrl').textContent = NAMES[k] + ' · built by a swarm'; document.getElementById('bFull').href = 'app.html?ex=' + k; };
+    new IntersectionObserver((es, io) => { if (es.some(e => e.isIntersecting) && !loaded) { loaded = true; show(cur); io.disconnect(); } }, { rootMargin: '400px' }).observe(frame);
+    document.querySelector('.built-tabs').addEventListener('click', e => {
+      const b = e.target.closest('.bt'); if (!b || b.dataset.k === cur && loaded) return;
+      document.querySelectorAll('.bt').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+      loaded = true; show(b.dataset.k);
+    });
+  })();
 })();

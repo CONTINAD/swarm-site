@@ -72,6 +72,7 @@ window.OUT = (() => {
     const out = {
       name: pair.baseToken.name, symbol: pair.baseToken.symbol, address: pair.baseToken.address, chain: pair.chainId,
       price: +pair.priceUsd || 0, ch24: pair.priceChange && pair.priceChange.h24 != null ? +pair.priceChange.h24 : null,
+      chg: ['m5', 'h1', 'h6', 'h24'].map(k => pair.priceChange && pair.priceChange[k] != null ? +pair.priceChange[k] : null),
       mc: pair.marketCap || pair.fdv || 0, liq: pair.liquidity.usd, vol: vol(pair), buys: tx.buys || 0, sells: tx.sells || 0,
       ageD: pair.pairCreatedAt ? Math.max(0, Math.round((Date.now() - pair.pairCreatedAt) / 864e5)) : null,
       url: /^https:\/\/dexscreener\.com\//.test(pair.url || '') ? pair.url : ''
@@ -97,6 +98,24 @@ window.OUT = (() => {
     t => `no roadmap, just a swarm. ${t}.`,
     t => `holders asked, the swarm delivered: ${t}.`
   ];
+  /* ---------- example builds: real, playable apps made on the same window.swarm toolkit a live swarm gets ---------- */
+  const SHOWCASE = {
+    tap: { title: 'Tap Swarm', summary: 'A 30 second arcade game. Catch bees, dodge wasps, chain combos, then post your score to a leaderboard every holder shares.', features: ['Shared leaderboard', 'Combos and gold bees', 'Saves your best'],
+      kw: /\b(game|play|arcade|tap|click|score|leaderboard|race|dodge|catch|flappy|runner|shooter|snake|clicker)\b/i },
+    pulse: { title: 'Price Pulse', summary: 'Live price, market cap, liquidity and a 24 hour line for any Solana coin, plus a watchlist that remembers you.', features: ['Live DexScreener data', 'Watchlist', 'Copy a summary'],
+      kw: /\b(price|chart|track|tracker|watch|watchlist|alert|market|monitor|dashboard|volume|liquidity|heatmap|ticker)\b/i },
+    bag: { title: 'Bag Card', summary: 'Turn your entry and today\'s market cap into a clean card worth posting on X. Pulls the live market cap for you.', features: ['Live market cap', '3 card styles', 'Save as image'],
+      kw: /\b(pnl|bag|card|profit|gains?|flex|multiplier|entry|share ?card|banner|meme ?maker|generator)\b/i },
+    board: { title: 'Hive Board', summary: 'Holders post ideas for what the swarm builds next and vote them up. The top idea is the next job.', features: ['Post and vote', 'Top and new', 'One vote per idea'],
+      kw: /\b(vote|voting|poll|ideas?|suggest|board|community|guestbook|wall|feedback|roadmap|forum|chat)\b/i },
+    curve: { title: 'Curve Lab', summary: 'A bonding curve you can play with. Buy, sell, let the crowd trade, and watch a launch fill up and migrate. Pretend SOL only.', features: ['Real curve maths', 'Crowd mode', 'Your bag and profit'],
+      kw: /\b(curve|bonding|simulat\w*|launch|pump|migrat\w*|graduat\w*|calculator|sim)\b/i }
+  };
+  const SHOW_KEYS = Object.keys(SHOWCASE);
+  const showcaseFor = raw => SHOW_KEYS.find(k => SHOWCASE[k].kw.test(raw)) || SHOW_KEYS[SW.hash(String(raw)) % SHOW_KEYS.length];
+  const isShowcaseUrl = u => typeof u === 'string' && /^examples\/(tap|pulse|bag|board|curve)\.html$/.test(u);
+  const showcaseData = (key, extra) => ({ title: SHOWCASE[key].title, summary: SHOWCASE[key].summary, features: SHOWCASE[key].features, showcase: key, ...extra });
+
   async function template(kind, input, s) {
     const raw = String(input).trim(), t = gist(raw);
     if (kind === 'memes') return { caption: t.slice(0, 90), art: ARTS[SW.hash(t) % 7] };
@@ -105,11 +124,8 @@ window.OUT = (() => {
       const topic = t.replace(/[.!]+$/, ''), st = SW.hash(topic) % POSTS.length;
       return { topic, posts: [0, 2, 4].map(i => POSTS[(st + i) % POSTS.length](topic) + ` $${s.ticker}`) };
     }
-    const words = t.replace(/^(an?|the)\s+/i, '').split(/\s+/).slice(0, 5).join(' ');
-    const solanaRaw = raw;
-    const solana = /coin|token|pump|wallet|sol|holder|chart|trade|curve|mint/i.test(solanaRaw);
-    const feats = [solana ? 'Live Solana data' : 'Works offline', 'Built for phones first', 'Share card for X', 'Free, no wallet needed', 'Loads in under a second', 'Dark and light mode'];
-    return { title: cap(words), features: [0, 1, 2].map(i => feats[(SW.hash(t) + i * 2) % feats.length]), summary: '' };
+    // demo mode can't build new code, so it shows the closest real example build (and says so on the card)
+    return showcaseData(showcaseFor(raw), { demo: true });
   }
 
   /* ---------- memes are drawn from their data, so every visitor sees the same image ---------- */
@@ -161,7 +177,9 @@ window.OUT = (() => {
   const asked = o => o.input && !o.example ? `<p class="asked">Asked: ${esc(String(o.input).slice(0, 220))}</p>` : '';
   const tweak = o => o.id && !o.example ? `<button type="button" class="mini" data-tweak="${esc(o.id)}">Change this</button>` : '';
   // the action row every real output gets: change it, share it, and (for the creator) pin or hide it
-  const shareUrl = (o, s) => new URL(o.kind === 'apps' && o.data && o.data.html_url ? `app.html?o=${o.id}` : `swarm.html?s=${s.slug}&o=${o.id}`, location.href).href;
+  const exUrl = (key, s) => `app.html?ex=${key}&s=${encodeURIComponent(s.slug)}`;
+  const shareUrl = (o, s) => new URL(o.kind === 'apps' && o.data && o.data.showcase && SHOWCASE[o.data.showcase] ? exUrl(o.data.showcase, s)
+    : o.kind === 'apps' && o.data && o.data.html_url ? `app.html?o=${o.id}` : `swarm.html?s=${s.slug}&o=${o.id}`, location.href).href;
   function more(o, s) {
     if (!o.id || o.example) return '';
     return tweak(o) + `<button type="button" class="mini" data-share="${esc(shareUrl(o, s))}">Share</button>`;
@@ -250,6 +268,23 @@ window.OUT = (() => {
             ${asked(o)}
             <div class="out-acts"><button type="button" class="mini" data-copy="${esc(plain)}">Copy</button>${more(o, s)}</div>
           </div>`;
+      } else if (d.showcase && SHOWCASE[d.showcase]) {
+        const key = d.showcase, sc = SHOWCASE[key];
+        el.classList.add('showapp');
+        const note = o.example ? 'Example build. Every swarm can make apps like this.'
+          : 'Demo mode: this is the closest example build. With the AI runner on, the swarm builds exactly what you asked for.';
+        el.innerHTML = `
+          <button type="button" class="appshot" data-app="examples/${key}.html" data-ex="${key}" data-title="${esc(sc.title)}" aria-label="Play ${esc(sc.title)}">
+            <img src="assets/ex/${key}.webp" alt="" loading="lazy" width="720" height="504"><span class="play">Play</span>
+          </button>
+          <div class="out-b">${head(o, 'app')}
+            <p class="h">${esc(sc.title)}</p>
+            <p>${esc(sc.summary)}</p>
+            <p class="feats">${sc.features.map(esc).join(' · ')}</p>
+            ${asked(o)}
+            <p class="exnote">${note}</p>
+            <div class="out-acts"><button type="button" class="mini hon" data-app="examples/${key}.html" data-ex="${key}" data-title="${esc(sc.title)}">Open app</button><button type="button" class="mini" data-share="${esc(new URL(exUrl(key, s), location.href).href)}">Share</button>${o.id && !o.example ? tweak(o) : ''}</div>
+          </div>`;
       } else {
         const title = String(d.title || o.input || 'App').slice(0, 60);
         const feats = (Array.isArray(d.features) ? d.features : []).slice(0, 4);
@@ -296,17 +331,18 @@ window.OUT = (() => {
     }
     const a = e.target.closest('[data-app]');
     if (a) {
-      const s = window.__swarm, oid = a.closest('[data-oid]') ? a.closest('[data-oid]').dataset.oid : '';
+      const s = window.__swarm, ex = a.dataset.ex && SHOWCASE[a.dataset.ex] ? a.dataset.ex : '';
+      const oid = ex ? exOid(ex, s) : a.closest('[data-oid]') ? a.closest('[data-oid]').dataset.oid : '';
       let box = document.querySelector('.appframe');
       if (!box) {
         box = document.createElement('div'); box.className = 'appframe'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
-        box.innerHTML = '<div class="box"><div class="top"><b></b><a class="mini" data-full target="_blank" rel="noopener">Full screen</a><button type="button" class="mini" data-close>Close</button></div><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="App built by the swarm"></iframe></div>';
+        box.innerHTML = '<div class="box"><div class="top"><b></b><a class="mini" data-full target="_blank" rel="noopener">Full screen</a><button type="button" class="mini" data-close>Close</button></div><iframe sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" title="App built by the swarm"></iframe></div>';
         document.body.appendChild(box);
         box.addEventListener('click', ev => { if (ev.target === box || ev.target.closest('[data-close]')) { box.classList.remove('on'); box.querySelector('iframe').srcdoc = ''; } });
         addEventListener('keydown', ev => { if (ev.key === 'Escape' && box.classList.contains('on')) { box.classList.remove('on'); box.querySelector('iframe').srcdoc = ''; } });
       }
       box.querySelector('b').textContent = a.dataset.title;
-      const full = box.querySelector('[data-full]'); full.hidden = !oid; if (oid) full.href = 'app.html?o=' + oid;
+      const full = box.querySelector('[data-full]'); full.hidden = !oid; if (oid) full.href = ex ? exUrl(ex, s) : 'app.html?o=' + oid;
       box.classList.add('on');
       await mountApp(box.querySelector('iframe'), a.dataset.app, s, oid);
     }
@@ -316,9 +352,11 @@ window.OUT = (() => {
      Apps run in a sandboxed iframe (scripts only: no access to this site, its storage, cookies, popups or forms),
      with a CSP that blocks every network request. The only way out is window.swarm, answered here. */
   const frames = new Map();   // iframe window -> { oid, s }
+  // example builds keep their saves and lists on this device ('l' ids take the local path in Store)
+  const exOid = (key, s) => 'lx-' + key + '-' + (s && s.slug ? s.slug : 'swarm');
   const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'";
   function appDoc(html, s, oid) {
-    const coin = JSON.stringify({ name: s ? s.name : '', ticker: s ? s.ticker : '' }).replace(/</g, '\\u003c');
+    const coin = JSON.stringify({ name: s ? s.name : '', ticker: s ? s.ticker : '', demo: String(oid || '').startsWith('lx-') }).replace(/</g, '\\u003c');
     const sdk = '<meta http-equiv="Content-Security-Policy" content="' + CSP + '"><script>(function(){var n=0,w={};' +
       'addEventListener("message",function(e){var d=e.data;if(!d||d.__sw!==1||!w[d.id])return;var p=w[d.id];delete w[d.id];d.ok?p[0](d.v):p[1](new Error(d.v))});' +
       'function c(op,a){return new Promise(function(r,j){var id=++n;w[id]=[r,j];parent.postMessage({__sw:1,id:id,op:op,a:a},"*")})}' +
@@ -331,7 +369,7 @@ window.OUT = (() => {
   }
   async function mountApp(iframe, url, s, oid) {
     frames.set(iframe.contentWindow, { oid, s, lastAdd: 0 });
-    if (!isAppUrl(url)) { iframe.srcdoc = '<p style="font:16px sans-serif;padding:20px">This app link is not valid.</p>'; return; }
+    if (!isAppUrl(url) && !isShowcaseUrl(url)) { iframe.srcdoc = '<p style="font:16px sans-serif;padding:20px">This app link is not valid.</p>'; return; }
     iframe.srcdoc = '<p style="font:16px sans-serif;padding:20px">Loading...</p>';
     try {
       const r = await fetch(url); if (!r.ok) throw 0;
@@ -364,11 +402,11 @@ window.OUT = (() => {
         const q = String(a[0] || '').trim().slice(0, 60); if (!q) throw new Error('Say which coin');
         const c = mkCache[q.toLowerCase()];
         if (c && Date.now() - c.t < 30e3) v = c.v;
-        else { const r = await researchData(q); v = r.error ? null : { name: r.name, symbol: r.symbol, price: r.price, mc: r.mc, liq: r.liq, vol: r.vol, ch24: r.ch24 }; mkCache[q.toLowerCase()] = { t: Date.now(), v }; }
+        else { const r = await researchData(q); v = r.error ? null : { name: r.name, symbol: r.symbol, price: r.price, mc: r.mc, liq: r.liq, vol: r.vol, ch24: r.ch24, ch5m: r.chg[0], ch1: r.chg[1], ch6: r.chg[2] }; mkCache[q.toLowerCase()] = { t: Date.now(), v }; }
       } else throw new Error('Unknown call');
       reply(true, v);
     } catch (er) { reply(false, (er && er.message) || 'That did not work'); }
   });
 
-  return { template, render, researchData, ARTS, gist, guessKind, coinQuery, mountApp, appDoc, isAppUrl };
+  return { template, render, researchData, ARTS, gist, guessKind, coinQuery, mountApp, appDoc, isAppUrl, isShowcaseUrl, SHOWCASE, exOid };
 })();

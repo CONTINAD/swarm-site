@@ -10,6 +10,26 @@
     $('msg').innerHTML = `<img src="assets/box-a.webp" alt=""><h2>${SW.esc(title)}</h2><p>${SW.esc(text)}</p><a class="pill pill-honey pill-lg" href="explore.html">See every swarm</a>`;
   };
 
+  const exKey = new URLSearchParams(location.search).get('ex');
+  if (exKey && OUT.SHOWCASE[exKey]) {
+    const slug = (new URLSearchParams(location.search).get('s') || '').slice(0, 40);
+    const s = (slug ? await Store.getSwarm(slug).catch(() => null) : null) || { name: 'swarm', ticker: 'SWARM', slug: 'swarm', job: 'apps' };
+    window.__swarm = s;
+    const sc = OUT.SHOWCASE[exKey];
+    document.title = `${sc.title} · built by a swarm`;
+    $('abName').textContent = sc.title;
+    $('abBy').textContent = s.slug === 'swarm' && !slug ? 'Example build by the swarm' : `Example build · $${s.ticker} swarm`;
+    $('abPfp').innerHTML = s.image ? `<img src="${SW.esc(s.image)}" alt="${SW.esc(s.name)} logo">` : `<img src="${SW.JOBS[s.job] ? SW.JOBS[s.job].art : SW.JOBS.apps.art}" alt="">`;
+    $('abCoin').href = $('abOpen').href = slug ? 'swarm.html?s=' + encodeURIComponent(s.slug) : 'launch.html';
+    if (!slug) $('abOpen').textContent = 'Launch a swarm';
+    $('abShare').addEventListener('click', async () => {
+      const url = location.href, text = `${sc.title}, built by a swarm`;
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ url, text }); } catch {} return; }
+      try { await navigator.clipboard.writeText(url); UI.toast('Link copied'); } catch { prompt('Copy this link', url); }
+    });
+    return OUT.mountApp(frame, `examples/${exKey}.html`, s, OUT.exOid(exKey, s));
+  }
+
   const o = id ? await Store.getOutput(id).catch(() => null) : null;
   if (!o || o.kind !== 'apps' || !o.data || !OUT.isAppUrl(o.data.html_url)) {
     return fail('This app is not here', Store.mode === 'local'

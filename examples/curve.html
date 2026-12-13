@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Curve Lab</title>
+<style>
+:root{--honey:#f6b300;--ink:#0f2238;--ink2:#3b5574;--ink3:#6f86a3;--up:#12a150;--down:#e5483b}
+*{box-sizing:border-box;margin:0}
+body{font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;color:#fff;background:radial-gradient(120% 80% at 70% 0%,#24456e,#0f2238 60%);min-height:100vh;padding:16px 14px 30px}
+.wrap{max-width:900px;margin:0 auto}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap}
+h1{font-size:32px;letter-spacing:-.02em}
+.sub{color:#b9cde6;font-weight:800;font-size:14px;margin-top:2px}
+.sim{font-size:12px;font-weight:900;color:var(--ink);background:var(--honey);border-radius:999px;padding:5px 10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,280px);gap:14px;margin-top:14px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.panel{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:24px;padding:16px}
+.mc{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.mc b{font-size:clamp(34px,8vw,52px);font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.mc span{font-weight:900;font-size:15px}
+canvas{display:block;width:100%;height:260px;margin-top:8px}
+.prog{margin-top:10px}
+.prog .t{display:flex;justify-content:space-between;font-size:13px;font-weight:800;color:#b9cde6}
+.prog .b{height:14px;border-radius:9px;background:rgba(255,255,255,.12);margin-top:6px;overflow:hidden}
+.prog .b i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f6b300,#ffe27a);border-radius:9px;transition:width .3s}
+button{font-family:inherit;cursor:pointer}
+.btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.btns button{height:48px;border:0;border-radius:14px;font-weight:900;font-size:15px}
+.buy{background:var(--honey);color:var(--ink)}
+.sell{background:rgba(255,255,255,.12);color:#fff}
+.wide{grid-column:1/-1}
+.auto{background:#fff;color:var(--ink)}
+.bag{margin-top:12px;background:rgba(255,255,255,.06);border-radius:16px;padding:12px}
+.bag .r{display:flex;justify-content:space-between;font-weight:800;font-size:14px;color:#b9cde6;margin-top:4px}
+.bag .r b{color:#fff;font-variant-numeric:tabular-nums}
+h3{font-size:12px;letter-spacing:.06em;color:#b9cde6;margin:14px 0 6px}
+.feed{list-style:none;padding:0;display:grid;gap:4px;max-height:220px;overflow:auto}
+.feed li{display:flex;justify-content:space-between;font-size:13px;font-weight:800;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.05)}
+.feed .bb{color:#7ee2a5}.feed .ss{color:#ff8f86}.feed .yy{outline:1px solid var(--honey)}
+.done{position:fixed;inset:0;display:grid;place-items:center;background:rgba(15,34,56,.6);padding:18px}
+.done[hidden]{display:none}
+.done .c{background:#fff;color:var(--ink);border-radius:28px;padding:26px;text-align:center;max-width:380px;box-shadow:0 30px 70px rgba(0,0,0,.4)}
+.done h2{font-size:34px}
+.done p{font-weight:800;color:var(--ink2);margin-top:8px}
+.done button{margin-top:16px;height:52px;width:100%;border:0;border-radius:999px;background:var(--honey);font-weight:900;font-size:18px;color:var(--ink)}
+.note{margin-top:12px;font-size:12px;font-weight:800;color:#8aa3c2;text-align:center}
+</style></head><body><div class="wrap">
+<div class="head"><div><h1>Curve Lab</h1><p class="sub" id="sub">How a pump.fun bonding curve really moves.</p></div><span class="sim">Simulation</span></div>
+<div class="grid">
+  <div class="panel">
+    <div class="mc"><b id="mcap">$0</b><span id="chg">market cap</span></div>
+    <canvas id="cv"></canvas>
+    <div class="prog"><div class="t"><span id="raised">0 SOL raised</span><span>Migrates at 85 SOL</span></div><div class="b"><i id="pb"></i></div></div>
+  </div>
+  <div class="panel">
+    <div class="btns">
+      <button class="buy" data-buy="0.5">Buy 0.5</button><button class="buy" data-buy="2">Buy 2</button><button class="buy" data-buy="10">Buy 10</button>
+      <button class="sell" data-sell="25">Sell 25%</button><button class="sell" data-sell="50">Sell 50%</button><button class="sell" data-sell="100">Sell all</button>
+      <button class="auto wide" id="auto">Run the crowd</button>
+      <button class="sell wide" id="reset">Reset launch</button>
+    </div>
+    <div class="bag"><div class="r"><span>Your tokens</span><b id="tok">0</b></div><div class="r"><span>Worth now</span><b id="worth">0 SOL</b></div><div class="r"><span>Profit</span><b id="pnl">0 SOL</b></div></div>
+    <h3>TRADES</h3><ul class="feed" id="feed"></ul>
+  </div>
+</div>
+<p class="note">Same constant-product maths as pump.fun's curve (30 SOL and 1.073B tokens virtual reserves). Pretend SOL, no wallet, nothing real.</p>
+</div>
+<div class="done" id="done" hidden><div class="c"><h2>Migrated</h2><p id="doneP"></p><button id="again">Launch another</button></div></div>
+<script>
+(() => {
+  const S = window.swarm || { coin: { ticker: 'SWARM' }, market: async () => null, save: async () => {}, load: async () => null };
+  const $ = id => document.getElementById(id);
+  const VS0 = 30, VT0 = 1.073e9, K = VS0 * VT0, SELLABLE = 793.1e6, SUPPLY = 1e9, TARGET = K / (VT0 - SELLABLE) - VS0;
+  let vs, vt, me, cost, hist, autoT = null, solUsd = 150, migrated = false, start;
+  $('sub').textContent = `How a pump.fun bonding curve really moves. Starring $${S.coin.ticker || 'SWARM'}.`;
+  S.market('SOL').then(m => { if (m && m.price > 1) { solUsd = m.price; paint(); } }).catch(() => {});
+  const price = () => vs / vt;
+  const mcUsd = () => price() * SUPPLY * solUsd;
+  const usd = n => n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? '$' + (n / 1e3).toFixed(1) + 'K' : '$' + n.toFixed(0);
+  const tk = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : n.toFixed(0);
+  function reset() { vs = VS0; vt = VT0; me = 0; cost = 0; hist = [{ r: 0, mc: mcUsd() }]; migrated = false; start = mcUsd(); $('feed').innerHTML = ''; $('done').hidden = true; paint(); }
+  function buy(sol, who) {
+    if (migrated) return 0;
+    sol = Math.min(sol, TARGET - (vs - VS0) + 1e-9); if (sol <= 0) return 0;
+    const nvs = vs + sol, nvt = K / nvs, out = vt - nvt; vs = nvs; vt = nvt;
+    if (who === 'you') { me += out; cost += sol; }
+    log(who, true, sol, out); after(); return out;
+  }
+  function sell(tokens, who) {
+    if (migrated || tokens <= 0) return 0;
+    const nvt = vt + tokens, nvs = K / nvt, got = vs - nvs; vs = nvs; vt = nvt;
+    if (who === 'you') { const frac = tokens / me; cost -= cost * frac; me -= tokens; }
+    log(who, false, got, tokens); after(); return got;
+  }
+  const names = ['degen.sol', 'bee7', 'whale', 'paperhands', 'early', 'ape', 'sniper', 'gm_guy', 'hodler', 'fren'];
+  function log(who, isBuy, sol, tokens) {
+    const li = document.createElement('li'); li.className = (isBuy ? 'bb' : 'ss') + (who === 'you' ? ' yy' : '');
+    const a = document.createElement('span'); a.textContent = `${who === 'you' ? 'you' : who} ${isBuy ? 'bought' : 'sold'} ${tk(tokens)}`;
+    const b = document.createElement('span'); b.textContent = sol.toFixed(2) + ' SOL';
+    li.append(a, b); $('feed').prepend(li); while ($('feed').children.length > 40) $('feed').lastChild.remove();
+  }
+  function after() {
+    hist.push({ r: vs - VS0, mc: mcUsd() }); if (hist.length > 600) hist.shift();
+    if (vs - VS0 >= TARGET - 1e-6 && !migrated) {
+      migrated = true; clearInterval(autoT); autoT = null; $('auto').textContent = 'Run the crowd';
+      $('doneP').textContent = `Hit ${usd(mcUsd())} and graduated to a real pool. ${me > 0 ? `Your bag: ${(me * price()).toFixed(2)} SOL from ${cost.toFixed(2)} in.` : 'You watched from the sidelines.'}`;
+      setTimeout(() => { $('done').hidden = false; confetti(); }, 300);
+    }
+    paint();
+  }
+  function paint() {
+    const r = vs - VS0, m = mcUsd();
+    $('mcap').textContent = usd(m);
+    const ch = (m / start - 1) * 100; $('chg').textContent = (ch >= 0 ? '+' : '') + ch.toFixed(0) + '% since launch'; $('chg').style.color = ch >= 0 ? '#7ee2a5' : '#ff8f86';
+    $('raised').textContent = r.toFixed(1) + ' SOL raised'; $('pb').style.width = Math.min(100, r / TARGET * 100) + '%';
+    const worth = me * price(); $('tok').textContent = tk(me); $('worth').textContent = worth.toFixed(2) + ' SOL';
+    const pl = worth - cost; $('pnl').textContent = (pl >= 0 ? '+' : '') + pl.toFixed(2) + ' SOL'; $('pnl').style.color = pl >= 0 ? '#7ee2a5' : '#ff8f86';
+    chart();
+  }
+  function chart() {
+    const c = $('cv'), d = Math.min(2, devicePixelRatio || 1), R = c.getBoundingClientRect(); if (!R.width) return;
+    c.width = R.width * d; c.height = R.height * d; const g = c.getContext('2d'); g.scale(d, d);
+    const w = R.width, h = R.height, padL = 6, padB = 18;
+    const mcAt = raised => { const v = VS0 + raised, t = K / v; return v / t * SUPPLY * solUsd; };
+    const maxMc = mcAt(TARGET) * 1.05;
+    const X = r => padL + r / TARGET * (w - padL - 10), Y = mc => h - padB - mc / maxMc * (h - padB - 10);
+    g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
+    for (let i = 1; i <= 4; i++) { const y = Y(maxMc * i / 4); g.beginPath(); g.moveTo(padL, y); g.lineTo(w, y); g.stroke(); g.fillStyle = 'rgba(255,255,255,.35)'; g.font = '800 11px system-ui'; g.fillText(usd(maxMc * i / 4), padL + 2, y + 14); }
+    // the whole curve, faint
+    g.beginPath(); for (let i = 0; i <= 80; i++) { const r = TARGET * i / 80; i ? g.lineTo(X(r), Y(mcAt(r))) : g.moveTo(X(r), Y(mcAt(r))); }
+    g.setLineDash([5, 6]); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
+    // where it is now
+    const r = vs - VS0;
+    const grad = g.createLinearGradient(0, 0, 0, h); grad.addColorStop(0, 'rgba(246,179,0,.45)'); grad.addColorStop(1, 'rgba(246,179,0,0)');
+    g.beginPath(); g.moveTo(X(0), Y(mcAt(0))); for (let i = 0; i <= 60; i++) { const rr = r * i / 60; g.lineTo(X(rr), Y(mcAt(rr))); } g.lineTo(X(r), h - padB); g.lineTo(X(0), h - padB); g.closePath(); g.fillStyle = grad; g.fill();
+    g.beginPath(); for (let i = 0; i <= 60; i++) { const rr = r * i / 60; i ? g.lineTo(X(rr), Y(mcAt(rr))) : g.moveTo(X(rr), Y(mcAt(rr))); } g.strokeStyle = '#f6b300'; g.lineWidth = 4; g.lineCap = 'round'; g.stroke();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(X(r), Y(mcAt(r)), 7, 0, 7); g.fill(); g.fillStyle = '#f6b300'; g.beginPath(); g.arc(X(r), Y(mcAt(r)), 4, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.4)'; g.font = '800 11px system-ui'; g.fillText('SOL raised →', w - 86, h - 4);
+  }
+  function confetti() {
+    const box = $('done'); for (let i = 0; i < 60; i++) { const p = document.createElement('i'); const s = 6 + Math.random() * 8;
+      p.style.cssText = `position:fixed;left:${Math.random() * 100}%;top:-20px;width:${s}px;height:${s * .6}px;background:${['#f6b300', '#fff', '#7ee2a5', '#8fd3ff'][i % 4]};border-radius:2px;pointer-events:none`;
+      box.appendChild(p); p.animate([{ transform: 'translateY(0) rotate(0)' }, { transform: `translateY(${innerHeight + 40}px) rotate(${Math.random() * 720}deg)` }], { duration: 1600 + Math.random() * 1400, easing: 'cubic-bezier(.3,.6,.6,1)' }).onfinish = () => p.remove(); }
+  }
+  document.querySelector('.btns').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.buy) buy(+b.dataset.buy, 'you');
+    if (b.dataset.sell) { if (me <= 0) return; sell(me * +b.dataset.sell / 100, 'you'); }
+  };
+  $('auto').onclick = () => {
+    if (autoT) { clearInterval(autoT); autoT = null; $('auto').textContent = 'Run the crowd'; return; }
+    if (migrated) reset();
+    $('auto').textContent = 'Pause the crowd';
+    autoT = setInterval(() => {
+      const who = names[Math.floor(Math.random() * names.length)], momentum = (vs - VS0) / TARGET;
+      if (Math.random() < .64 - momentum * .12) buy(who === 'whale' ? 4 + Math.random() * 8 : .1 + Math.random() * (1.2 + momentum * 3), who);
+      else { const held = (VT0 - vt) * (.01 + Math.random() * .05); sell(held, who); }
+    }, 420);
+  };
+  $('reset').onclick = () => { clearInterval(autoT); autoT = null; $('auto').textContent = 'Run the crowd'; reset(); };
+  $('again').onclick = () => reset();
+  addEventListener('resize', chart);
+  reset();
+})();
+</script></body></html>

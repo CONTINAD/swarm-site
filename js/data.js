@@ -4,9 +4,9 @@ window.SW = (() => {
   const JOBS = {
     apps: {
       key: 'apps', label: 'Builds apps', short: 'Apps', art: 'assets/box-a.webp',
-      pitch: 'Ships small web apps and tools. You give it an idea, it plans, builds, tests and ships.',
-      ask: 'Describe an app', placeholder: 'a tip calculator for pump.fun traders',
-      examples: ['a holder heatmap', 'a bonding curve calculator', 'a meme price alert page'],
+      pitch: 'Builds real apps your holders use: games with leaderboards, live price tools, PnL cards, voting boards. You give it an idea, it ships it.',
+      ask: 'Describe an app', placeholder: 'a game where holders race for the top score',
+      examples: ['a tap game with a holder leaderboard', 'a live price tracker with a watchlist', 'a PnL card maker for X', 'an idea board holders vote on', 'a bonding curve simulator'],
       brief: 'Build small, free web tools and games for our holders and for anyone trading Solana memecoins. Mobile first, fast, friendly. Every build should make people want to share the coin.',
       bg: ['plan the screens', 'write the core logic', 'wire the data feed', 'polish the layout', 'test on phones', 'fix a layout bug', 'add a share card']
     },
