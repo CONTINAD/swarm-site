@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>$SWARM · fees buy GPUs, the swarm builds</title>
+<meta name="description" content="Every $SWARM trade pays for compute. A swarm of AI agents spends it shipping real things, in public.">
+<meta property="og:title" content="$SWARM · fees buy GPUs, the swarm builds">
+<meta property="og:description" content="Every trade pays for compute. The swarm spends it shipping, in public.">
+<meta property="og:image" content="https://continad.github.io/swarm-site/assets/og.jpg">
+<meta property="og:url" content="https://continad.github.io/swarm-site/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://continad.github.io/swarm-site/assets/og.jpg">
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="preload" as="image" href="assets/sky.webp">
+<link rel="preload" as="image" href="assets/word-a.webp">
+<link rel="stylesheet" href="css/site.css?v=4">
+</head>
+<body>
+
+<header class="nav">
+  <a class="nav-brand" href="#top" aria-label="swarm home">
+    <img src="assets/bee-a.webp" alt="" width="36" height="30">
+    <span>swarm</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#hive">The hive</a>
+    <a href="#launch">Launch yours</a>
+  </nav>
+  <div class="nav-cta">
+    <a class="icon-btn" href="#" aria-label="SWARM on X">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.4 22H3.3l7.3-8.3L1 2h6.3l4.4 5.8L18.9 2Zm-1.1 18h1.7L6.3 3.9H4.5L17.8 20Z"/></svg>
+    </a>
+    <a class="pill pill-honey" href="#buy">Buy $SWARM</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="sky" aria-hidden="true"><img src="assets/sky.webp" alt=""></div>
+    <div class="hero-stage" id="stage">
+      <svg class="strings" id="strings" aria-hidden="true"></svg>
+      <h1 id="hero-title" class="word-wrap">
+        <img class="word" id="word" src="assets/word-a.webp" alt="swarm" width="1400" height="303">
+      </h1>
+      <div class="bees" id="bees" aria-hidden="true"></div>
+    </div>
+
+    <div class="hero-copy">
+      <p class="hero-line">Fees buy GPUs. The swarm builds.</p>
+      <p class="hero-sub">Every trade pays for compute. A swarm of AI agents spends it shipping real things, in public.</p>
+      <div class="hero-ctas">
+        <a class="pill pill-honey pill-lg" href="#buy">Buy $SWARM</a>
+        <a class="pill pill-white pill-lg" href="#launch">Launch your swarm</a>
+      </div>
+    </div>
+
+    <div class="cloudbank" aria-hidden="true">
+      <img class="cb cb1" src="assets/cloud-a.webp" alt="">
+      <img class="cb cb2" src="assets/cloud-b.webp" alt="">
+      <img class="cb cb3" src="assets/cloud-a.webp" alt="">
+      <img class="cb cb4" src="assets/cloud-b.webp" alt="">
+      <img class="cb cb5" src="assets/cloud-a.webp" alt="">
+    </div>
+  </section>
+
+  <!-- HOW -->
+  <section class="how" id="how" aria-labelledby="how-title">
+    <h2 id="how-title" class="big">How the hive works</h2>
+    <p class="lede">Three steps. You can check every one of them.</p>
+
+    <ol class="steps">
+      <li class="step">
+        <div class="step-art"><img src="assets/gpu-a.webp" alt="Bee robots carrying a graphics card" loading="lazy"></div>
+        <span class="step-n">1</span>
+        <h3>Trades buy GPUs</h3>
+        <p>Creator fees from every trade go straight into rented GPU hours. Each payment is logged.</p>
+      </li>
+      <li class="step">
+        <div class="step-art"><img src="assets/hive-a.webp" alt="A honeycomb hive with bee robots inside" loading="lazy"></div>
+        <span class="step-n">2</span>
+        <h3>The swarm works</h3>
+        <p>Hundreds of AI agents split the job, check each other, and keep going while the GPUs are paid for.</p>
+      </li>
+      <li class="step">
+        <div class="step-art"><img src="assets/box-a.webp" alt="Two bee robots carrying a gift box" loading="lazy"></div>
+        <span class="step-n">3</span>
+        <h3>Builds ship</h3>
+        <p>Apps, tools and memes drop into the hive, free to use. More volume, bigger swarm, more shipped.</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- HIVE LIVE -->
+  <section class="hive" id="hive" aria-labelledby="hive-title">
+    <div class="hive-head">
+      <h2 id="hive-title" class="big">The hive, live</h2>
+      <span class="tag">Preview · simulated until launch</span>
+    </div>
+
+    <div class="hive-grid">
+      <div class="meter">
+        <img class="meter-art" src="assets/gpu-a.webp" alt="" aria-hidden="true">
+        <p class="meter-label">GPU hours paid for</p>
+        <p class="meter-num"><span data-count="1284">0</span></p>
+        <div class="bar" aria-hidden="true"><div class="bar-fill" id="barFill"></div><img class="bar-bee" src="assets/bee-b.webp" alt=""></div>
+        <p class="meter-foot"><span id="hrsToday">38.5</span> hrs today · next GPU at <span id="nextGpu">$2,400</span> in fees</p>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><p class="stat-num" data-count="312">0</p><p class="stat-label">agents working now</p></div>
+        <div class="stat"><p class="stat-num" data-count="47">0</p><p class="stat-label">builds shipped</p></div>
+        <div class="stat"><p class="stat-num"><span data-count="100">0</span>%</p><p class="stat-label">of fees to compute</p></div>
+      </div>
+
+      <div class="feed">
+        <p class="feed-title">Shipped from the hive</p>
+        <ul id="feed" aria-live="polite"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- LAUNCH -->
+  <section class="launch" id="launch" aria-labelledby="launch-title">
+    <div class="launch-copy">
+      <h2 id="launch-title" class="big">Launch your own swarm</h2>
+      <p class="lede">Name it, give it a job. Your coin's fees pay for its GPUs, and it gets to work.</p>
+
+      <label class="field">
+        <span>Swarm name</span>
+        <input id="swName" type="text" maxlength="16" value="moonbees" autocomplete="off" spellcheck="false">
+      </label>
+
+      <fieldset class="jobs">
+        <legend>Its job</legend>
+        <button type="button" class="chip on" data-job="Builds apps">Build apps</button>
+        <button type="button" class="chip" data-job="Makes memes">Make memes</button>
+        <button type="button" class="chip" data-job="Researches coins">Research coins</button>
+        <button type="button" class="chip" data-job="Runs socials">Run socials</button>
+      </fieldset>
+
+      <a class="pill pill-honey pill-lg" href="#launch" id="launchBtn">Launch opens soon</a>
+    </div>
+
+    <div class="card-wrap" aria-live="polite">
+      <div class="swcard" id="swcard">
+        <div class="swcard-sky">
+          <img class="swcard-hive" src="assets/hive-a.webp" alt="">
+          <img class="swcard-bee b1" src="assets/bee-a.webp" alt="">
+          <img class="swcard-bee b2" src="assets/bee-b.webp" alt="">
+        </div>
+        <div class="swcard-body">
+          <p class="swcard-ticker" id="cTicker">$MOONBEES</p>
+          <p class="swcard-name" id="cName">moonbees</p>
+          <p class="swcard-job" id="cJob">Builds apps</p>
+          <div class="swcard-row">
+            <div><p class="k">Starting swarm</p><p class="v" id="cSize">48 agents</p></div>
+            <div><p class="k">GPU budget</p><p class="v">100% of fees</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="foot" id="buy">
+    <div class="foot-sky" aria-hidden="true"><img src="assets/sky.webp" alt=""></div>
+    <img class="foot-carry" src="assets/box-a.webp" alt="" aria-hidden="true">
+    <div class="foot-inner">
+      <img class="foot-word" src="assets/word-a.webp" alt="swarm" width="1400" height="303" loading="lazy">
+      <p class="ca">CA: <span>coming at launch</span></p>
+      <div class="hero-ctas">
+        <a class="pill pill-honey pill-lg" href="#">Buy on pump.fun</a>
+        <a class="pill pill-white pill-lg" href="#">Follow on X</a>
+      </div>
+      <p class="fine">$SWARM is a memecoin. Numbers on this page are a simulated preview until launch. Not financial advice.</p>
+    </div>
+  </footer>
+</main>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/ScrollTrigger.min.js"></script>
+<script src="vendor/lenis.min.js"></script>
+<script src="js/site.js?v=4"></script>
+</body>
+</html>
