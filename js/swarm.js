@@ -20,6 +20,7 @@
   const rand = SW.rng(s.slug);
   const key = Store.myKey(s.slug);
   const isOwner = !!key || (Store.mode === 'local' && s.yours);
+  s.__owner = isOwner;   // outputs show Pin / Hide for the creator
   const myJobs = new Set(JSON.parse(localStorage.getItem('swarm.myjobs') || '[]'));
   const rememberJob = id => { myJobs.add(id); localStorage.setItem('swarm.myjobs', JSON.stringify([...myJobs].slice(-200))); };
 
@@ -65,6 +66,7 @@
   }
   $('#brainMore').addEventListener('click', () => { const c = $('#brainText').classList.toggle('clamp'); $('#brainMore').textContent = c ? 'Read all' : 'Show less'; });
   $('#brainKinds').innerHTML = '<span class="lbl">Can make</span>' + s.kinds.map(k => `<span class="kchip">${SW.KINDS[k].label}</span>`).join('') +
+    (s.auto ? `<span class="kchip auto">Autopilot · every ${s.auto}h</span>` : '') +
     (isOwner ? `<a class="mini" href="manage.html?s=${s.slug}">Edit brain</a>` : '');
 
   /* ---------- prompt box: anything, any kind, or change something it made ---------- */
@@ -262,18 +264,20 @@
   const gallery = $('#gallery');
   const seen = new Set();
   let exampleEls = [];
-  async function addOutput(o, { top = true } = {}) {
+  async function addOutput(o, { top = true, count = top } = {}) {
     if (!o || seen.has(o.id)) return;
     seen.add(o.id); outputsById[o.id] = o;
     o.by = o.job && myJobs.has(o.job) ? 'you' : (o.by || 'holder');
     exampleEls.forEach(el => el.remove()); exampleEls = [];
     const ph = document.createElement('article'); ph.className = 'out' + (o.by === 'you' ? ' you' : '');
     ph.innerHTML = `<div class="out-b"><span class="k">Shipping</span><p class="h">${SW.esc(o.input)}</p></div>`;
-    top ? gallery.prepend(ph) : gallery.appendChild(ph);
+    // new things go to the top, under anything the creator pinned
+    top ? gallery.insertBefore(ph, [...gallery.children].find(c => !c.classList.contains('pinned')) || null) : gallery.appendChild(ph);
     const el = await OUT.render(o, s);
     ph.replaceWith(el);
+    updateFilter();
     if (top && !RM) gsap.from(el, { y: 30, opacity: 0, duration: .6, ease: 'back.out(1.6)' });
-    if (top) {
+    if (count) {
       live.builds += 1;
       shipped.unshift({ key: o.id, title: o.input, by: o.by }); shipped = shipped.slice(0, 6);
       tasks = tasks.filter(t => t.key !== o.job);
@@ -349,11 +353,60 @@
     const outs = await Store.listOutputs(s).catch(() => []);
     for (const o of outs.slice().reverse()) await addOutput(o);
   }
+  window.__refreshGallery = refreshOutputs;
 
-  // initial gallery, newest first
-  const outs = await Store.listOutputs(s).catch(() => []);
-  if (outs.length) {
-    for (const o of outs) { o.by = o.job && myJobs.has(o.job) ? 'you' : 'holder'; await addOutput(o, { top: false }); }
+  /* ---------- gallery: pinned first, then newest, filter by kind, load more ---------- */
+  const moreBtn = $('#moreOut'), gf = $('#gfilter');
+  let oldest = 0, gk = 'all';
+  function updateFilter() {
+    const ks = [...new Set([...gallery.querySelectorAll('.out[data-kind]')].map(e => e.dataset.kind))];
+    if (ks.length < 2 || gallery.querySelectorAll('.out[data-kind]').length < 4) { gf.hidden = true; gallery.dataset.k = 'all'; return; }
+    gf.hidden = false;
+    if (gk !== 'all' && !ks.includes(gk)) gk = 'all';
+    gallery.dataset.k = gk;
+    gf.innerHTML = ['all', ...SW.ALL_KINDS.filter(k => ks.includes(k))].map(k =>
+      `<button type="button" class="kr${k === gk ? ' on' : ''}" data-k="${k}" aria-pressed="${k === gk}">${k === 'all' ? 'All' : SW.KINDS[k].label}</button>`).join('');
+  }
+  gf.addEventListener('click', e => { const b = e.target.closest('.kr'); if (b) { gk = b.dataset.k; updateFilter(); } });
+  async function loadMore() {
+    moreBtn.disabled = true;
+    const page = await Store.listOutputs(s, { before: oldest }).catch(() => []);
+    for (const o of page) await addOutput(o, { top: false });
+    if (page.length) oldest = Math.min(oldest, ...page.map(o => o.created));
+    moreBtn.hidden = page.length < 24; moreBtn.disabled = false;
+  }
+  moreBtn.addEventListener('click', loadMore);
+  async function loadGallery() {
+    gallery.innerHTML = ''; seen.clear(); exampleEls = [];
+    const [pins, page] = await Promise.all([Store.listPinned(s).catch(() => []), Store.listOutputs(s).catch(() => [])]);
+    for (const o of [...pins, ...page]) { o.by = o.job && myJobs.has(o.job) ? 'you' : 'holder'; await addOutput(o, { top: false }); }
+    oldest = page.length ? Math.min(...page.map(o => o.created)) : Date.now();
+    moreBtn.hidden = page.length < 24;
+    return pins.length + page.length;
+  }
+  // the creator pins, unpins or hides things on their swarm
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-own]'); if (!b || !isOwner) return;
+    const id = b.dataset.id, act = b.dataset.own;
+    if (act === 'hide' && !confirm('Hide this from your swarm page? It disappears for everyone.')) return;
+    b.disabled = true;
+    try {
+      await Store.ownerOutput(s, id, act);
+      if (act === 'hide') { const el = gallery.querySelector(`[data-oid="${CSS.escape(id)}"]`); if (el) el.remove(); updateFilter(); UI.toast('Hidden'); }
+      else { await loadGallery(); UI.toast(act === 'pin' ? 'Pinned to the top' : 'Unpinned'); }
+    } catch (er) { UI.toast(er.message || 'Could not do that'); b.disabled = false; }
+  });
+
+  // initial gallery
+  const had = await loadGallery();
+  if (had) {
+    // a share link to one thing: bring it up and point at it
+    const want = qs.get('o');
+    if (want) {
+      let el = gallery.querySelector(`[data-oid="${CSS.escape(want)}"]`);
+      if (!el) { const o = await Store.getOutput(want).catch(() => null); if (o && (o.swarmId === s.id || o.slug === s.slug)) { await addOutput(o, { top: true, count: false }); el = gallery.querySelector(`[data-oid="${CSS.escape(want)}"]`); } }
+      if (el) { el.classList.add('flash'); setTimeout(() => el.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'center' }), 300); }
+    }
   } else {
     const note = document.createElement('p'); note.className = 'ex-note';
     note.textContent = isOwner ? 'Examples of what this swarm makes. Send its first job above.' : 'Examples of what this swarm makes. Be the first to send it a job.';

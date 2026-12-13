@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css?v=5">
-<link rel="stylesheet" href="css/app.css?v=3">
+<link rel="stylesheet" href="css/app.css?v=4">
 </head>
 <body class="app">
 <header id="nav"></header>
@@ -51,7 +51,7 @@
 <script src="js/config.js?v=2"></script>
 <script src="js/data.js?v=3"></script>
 <script src="js/common.js?v=2"></script>
-<script src="js/store.js?v=3"></script>
+<script src="js/store.js?v=4"></script>
 <script>
 (async () => {
   UI.nav('explore');
@@ -78,8 +78,9 @@
       <div class="scard-body">
         <p class="scard-t">$${SW.esc(s.ticker)}</p>
         <p class="scard-n">${SW.esc(s.name)}</p>
-        <p class="scard-j">${j.label}</p>
-        <p class="scard-m">${SW.esc(s.desc || s.mission || '')}</p>
+        <p class="scard-j">${j.label}${s.auto ? ' · autopilot' : ''}</p>
+        <p class="scard-m">${SW.esc(s.desc || s.mission || s.brief || '')}</p>
+        <p class="scard-k">${(s.kinds || []).map(k => SW.KINDS[k] ? SW.KINDS[k].label : '').filter(Boolean).join(' · ')}</p>
         <div class="scard-s">
           <div><b>${SW.money(s.mcap)}</b><span>mcap</span></div>
           <div><b>${SW.fmt(s.agents)}</b><span>agents</span></div>
@@ -90,8 +91,8 @@
   function render() {
     const q = $('#q').value.trim().toLowerCase();
     const by = $('#sort').value;
-    let list = ALL.filter(s => (job === 'all' || s.job === job) &&
-      (!q || [s.name, s.ticker, s.mission, s.desc].join(' ').toLowerCase().includes(q)));
+    let list = ALL.filter(s => (job === 'all' || s.job === job || (s.kinds || []).includes(job)) &&
+      (!q || [s.name, s.ticker, s.mission, s.desc, s.brief].join(' ').toLowerCase().includes(q)));
     const key = { mcap: s => s.mcap, gpu: s => s.gpu, builds: s => s.builds, new: s => s.created }[by];
     list.sort((a, b) => key(b) - key(a));
     const mine = list.filter(s => s.yours), rest = list.filter(s => !s.yours);

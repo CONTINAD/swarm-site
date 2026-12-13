@@ -44,6 +44,8 @@
     const pr = (s.prompts || []).concat(Array(6).fill('')).slice(0, 6);
     $('#prompts').innerHTML = pr.map((v, i) => `<input maxlength="90" aria-label="Prompt idea ${i + 1}" placeholder="${i === 0 ? SW.JOBS[s.job].examples[0] : ''}" value="${SW.esc(v)}">`).join('');
     document.querySelector(`input[name=who][value="${s.who === 'owner' ? 'owner' : 'all'}"]`).checked = true;
+    $('#auto').value = String(s.auto || 0);
+    Store.aiReady().then(on => { if (on) $('#autoNote').textContent = 'Each run is one job and counts toward the daily limit.'; });
     briefCount();
     $('#who').textContent = `$${s.ticker} · ${SW.JOBS[s.job].label}`;
     if (Store.mode === 'cloud') {
@@ -83,7 +85,7 @@
       const patch = { desc: $('#desc').value.trim(), mission: $('#mission').value.trim(), tweet: L.tweet.url, x: L.x.url, tg: L.tg.url, web: L.web.url, paused: $('#paused').checked,
         brief: $('#brief').value.trim(), kinds: SW.ALL_KINDS.filter(k => kinds.has(k)), job: $('#focus').value,
         prompts: [...$('#prompts').querySelectorAll('input')].map(i => i.value.trim()).filter(v => v.length >= 2),
-        who: document.querySelector('input[name=who]:checked').value };
+        who: document.querySelector('input[name=who]:checked').value, auto: +$('#auto').value };
       if (st.logo) patch.image = await Store.uploadImage(st.logo);
       if (st.banner) patch.banner = await Store.uploadImage(st.banner);
       else if (st.removeBanner) patch.banner = '';

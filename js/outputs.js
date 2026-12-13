@@ -151,12 +151,23 @@ window.OUT = (() => {
   const price = p => { p = +p; if (!p) return 'n/a'; return p >= 1 ? '$' + p.toFixed(2) : '$' + p.toPrecision(3); };
   function head(o, label) {
     const who = o.example ? 'Example' : o.by === 'you' ? 'Your request' : o.byOwner ? 'From the creator' : 'Shipped';
-    const ai = o.engine === 'ai' ? ' <span class="ai-tag">AI</span>' : '';
+    const ai = (o.engine === 'ai' ? ' <span class="ai-tag">AI</span>' : '') + (o.pinned ? ' <span class="pin-tag">Pinned</span>' : '') + (o.parent ? ' <span class="chg-tag">Changed</span>' : '');
     const rep = o.id && !o.example && Store.mode === 'cloud' ? `<button type="button" class="out-rep" data-report="${esc(o.id)}">Report</button>` : '';
-    return `<div class="out-meta"><span class="k">${who} · ${label}${ai}</span>${rep}</div>`;
+    // the creator's own tools sit up here, quiet, next to Report
+    const S = window.__swarm, own = o.id && !o.example && S && S.__owner
+      ? `<button type="button" class="out-rep" data-own="${o.pinned ? 'unpin' : 'pin'}" data-id="${esc(o.id)}">${o.pinned ? 'Unpin' : 'Pin'}</button><button type="button" class="out-rep" data-own="hide" data-id="${esc(o.id)}">Hide</button>` : '';
+    return `<div class="out-meta"><span class="k">${who} · ${label}${ai}</span><span class="out-tools">${own}${rep}</span></div>`;
   }
   const asked = o => o.input && !o.example ? `<p class="asked">Asked: ${esc(String(o.input).slice(0, 220))}</p>` : '';
   const tweak = o => o.id && !o.example ? `<button type="button" class="mini" data-tweak="${esc(o.id)}">Change this</button>` : '';
+  // the action row every real output gets: change it, share it, and (for the creator) pin or hide it
+  const shareUrl = (o, s) => new URL(o.kind === 'apps' && o.data && o.data.html_url ? `app.html?o=${o.id}` : `swarm.html?s=${s.slug}&o=${o.id}`, location.href).href;
+  function more(o, s) {
+    if (!o.id || o.example) return '';
+    return tweak(o) + `<button type="button" class="mini" data-share="${esc(shareUrl(o, s))}">Share</button>`;
+  }
+  // only app builds the job runner stored in the swarm-apps bucket ever run
+  const isAppUrl = u => typeof u === 'string' && /^https:\/\/[^\s"<>]+\/storage\/v1\/object\/public\/swarm-apps\//.test(u);
   function docBody(b) {
     // plain text with line breaks and "- " bullets -> safe HTML
     const lines = esc(String(b || '')).split(/\n/);
@@ -172,7 +183,9 @@ window.OUT = (() => {
 
   async function render(o, s) {
     const el = document.createElement('article');
-    el.className = 'out' + (o.by === 'you' ? ' you' : '');
+    el.className = 'out' + (o.by === 'you' ? ' you' : '') + (o.pinned ? ' pinned' : '');
+    if (o.id && !o.example) el.dataset.oid = o.id;
+    el.dataset.kind = o.kind;
     if (o.id) el.dataset.id = o.id;
     const d = o.data || {};
     try {
@@ -187,7 +200,7 @@ window.OUT = (() => {
             <div class="out-acts">
               <a class="mini" href="${url}" download="${esc(s.ticker.toLowerCase())}-meme.png">Download</a>
               <a class="mini" href="${intent(caption + ' $' + s.ticker)}" target="_blank" rel="noopener">Post on X</a>
-              ${tweak(o)}
+              ${more(o, s)}
             </div>
           </div>`;
       } else if (o.kind === 'research') {
@@ -212,7 +225,7 @@ window.OUT = (() => {
               ${flags}
               <p style="font-size:12px;color:var(--ink-3)">Numbers from DexScreener when the report ran. Not advice.</p>
               ${asked(o)}
-              <div class="out-acts">${d.url ? `<a class="mini" href="${esc(d.url)}" target="_blank" rel="noopener">Open chart</a>` : ''}${tweak(o)}</div>
+              <div class="out-acts">${d.url ? `<a class="mini" href="${esc(d.url)}" target="_blank" rel="noopener">Open chart</a>` : ''}${more(o, s)}</div>
             </div>`;
         }
       } else if (o.kind === 'socials') {
@@ -222,7 +235,7 @@ window.OUT = (() => {
             <p class="h">${esc(cap(String(d.topic || o.input || '')).slice(0, 120))}</p>
             ${posts.map(p => `<div class="post"><span>${esc(p).replace(/\n/g, '<br>')}</span>
               <div class="out-acts" style="margin:0"><button type="button" class="mini" data-copy="${esc(p)}">Copy</button><a class="mini" href="${intent(p)}" target="_blank" rel="noopener">Post on X</a></div></div>`).join('')}
-            ${tweak(o) ? `<div class="out-acts">${tweak(o)}</div>` : ''}
+            ${more(o, s) ? `<div class="out-acts">${more(o, s)}</div>` : ''}
           </div>`;
       } else if (o.kind === 'doc') {
         const secs = (Array.isArray(d.sections) ? d.sections : []).slice(0, 8);
@@ -235,12 +248,12 @@ window.OUT = (() => {
             <div class="doc-body">${secs.map(x => `<h4>${esc(String(x.heading || '').slice(0, 80))}</h4>${docBody(String(x.body || '').slice(0, 1800))}`).join('')}</div>
             <button type="button" class="doc-more">Read all</button>
             ${asked(o)}
-            <div class="out-acts"><button type="button" class="mini" data-copy="${esc(plain)}">Copy</button>${tweak(o)}</div>
+            <div class="out-acts"><button type="button" class="mini" data-copy="${esc(plain)}">Copy</button>${more(o, s)}</div>
           </div>`;
       } else {
         const title = String(d.title || o.input || 'App').slice(0, 60);
         const feats = (Array.isArray(d.features) ? d.features : []).slice(0, 4);
-        const live = typeof d.html_url === 'string' && /^https:\/\/[^\s"<>]+\/storage\/v1\/object\/public\/swarm-apps\//.test(d.html_url);
+        const live = isAppUrl(d.html_url);
         el.innerHTML = `
           <div class="appwin" aria-hidden="true"><div class="bar3"><i></i><i></i><i></i></div>
             <div class="body"><b>${esc(title)}</b><div class="ln" style="width:86%"></div><div class="ln" style="width:64%"></div><div class="ln" style="width:72%"></div><span class="btn">${live ? 'Open' : 'Preview'}</span></div>
@@ -250,8 +263,8 @@ window.OUT = (() => {
             ${d.summary ? `<p>${esc(d.summary)}</p>` : ''}
             <p>${feats.map(esc).join(' · ')}</p>
             ${asked(o)}
-            ${live ? `<div class="out-acts"><button type="button" class="mini hon" data-app="${esc(d.html_url)}" data-title="${esc(title)}">Open app</button>${tweak(o)}</div>`
-                   : `<p style="font-size:12px;color:var(--ink-3)">Preview build. Live app builds turn on when the AI job runner is connected.</p>${tweak(o) ? `<div class="out-acts">${tweak(o)}</div>` : ''}`}
+            ${live ? `<div class="out-acts"><button type="button" class="mini hon" data-app="${esc(d.html_url)}" data-title="${esc(title)}">Open app</button>${more(o, s)}</div>`
+                   : `<p style="font-size:12px;color:var(--ink-3)">Preview build. Live app builds turn on when the AI job runner is connected.</p>${more(o, s) ? `<div class="out-acts">${more(o, s)}</div>` : ''}`}
           </div>`;
       }
     } catch (e) {
@@ -274,25 +287,88 @@ window.OUT = (() => {
       r.textContent = 'Reported'; r.disabled = true;
       return UI.toast('Thanks. We will take a look.');
     }
+    const sh = e.target.closest('[data-share]');
+    if (sh) {
+      const url = sh.dataset.share;
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ url }); } catch {} return; }
+      try { await navigator.clipboard.writeText(url); UI.toast('Link copied'); } catch { prompt('Copy this link', url); }
+      return;
+    }
     const a = e.target.closest('[data-app]');
     if (a) {
+      const s = window.__swarm, oid = a.closest('[data-oid]') ? a.closest('[data-oid]').dataset.oid : '';
       let box = document.querySelector('.appframe');
       if (!box) {
         box = document.createElement('div'); box.className = 'appframe'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
-        box.innerHTML = '<div class="box"><div class="top"><b></b><button type="button" class="mini" data-close>Close</button></div><iframe sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" title="App built by the swarm"></iframe></div>';
+        box.innerHTML = '<div class="box"><div class="top"><b></b><a class="mini" data-full target="_blank" rel="noopener">Full screen</a><button type="button" class="mini" data-close>Close</button></div><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="App built by the swarm"></iframe></div>';
         document.body.appendChild(box);
         box.addEventListener('click', ev => { if (ev.target === box || ev.target.closest('[data-close]')) { box.classList.remove('on'); box.querySelector('iframe').srcdoc = ''; } });
+        addEventListener('keydown', ev => { if (ev.key === 'Escape' && box.classList.contains('on')) { box.classList.remove('on'); box.querySelector('iframe').srcdoc = ''; } });
       }
       box.querySelector('b').textContent = a.dataset.title;
-      box.querySelector('iframe').srcdoc = '<p style="font:16px sans-serif;padding:20px">Loading...</p>';
+      const full = box.querySelector('[data-full]'); full.hidden = !oid; if (oid) full.href = 'app.html?o=' + oid;
       box.classList.add('on');
-      try {
-        const html = await (await fetch(a.dataset.app)).text();
-        // sandboxed: scripts run, but with no access to this site, its storage or cookies
-        box.querySelector('iframe').srcdoc = html;
-      } catch { box.querySelector('iframe').srcdoc = '<p style="font:16px sans-serif;padding:20px">Could not load this app.</p>'; }
+      await mountApp(box.querySelector('iframe'), a.dataset.app, s, oid);
     }
   });
 
-  return { template, render, researchData, ARTS, gist, guessKind, coinQuery };
+  /* ---------- the app sandbox and its window.swarm toolkit ----------
+     Apps run in a sandboxed iframe (scripts only: no access to this site, its storage, cookies, popups or forms),
+     with a CSP that blocks every network request. The only way out is window.swarm, answered here. */
+  const frames = new Map();   // iframe window -> { oid, s }
+  const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'";
+  function appDoc(html, s, oid) {
+    const coin = JSON.stringify({ name: s ? s.name : '', ticker: s ? s.ticker : '' }).replace(/</g, '\\u003c');
+    const sdk = '<meta http-equiv="Content-Security-Policy" content="' + CSP + '"><script>(function(){var n=0,w={};' +
+      'addEventListener("message",function(e){var d=e.data;if(!d||d.__sw!==1||!w[d.id])return;var p=w[d.id];delete w[d.id];d.ok?p[0](d.v):p[1](new Error(d.v))});' +
+      'function c(op,a){return new Promise(function(r,j){var id=++n;w[id]=[r,j];parent.postMessage({__sw:1,id:id,op:op,a:a},"*")})}' +
+      'window.swarm={coin:' + coin + ',save:function(k,v){return c("save",[String(k),v])},load:function(k){return c("load",[String(k)])},' +
+      'add:function(l,o){return c("add",[String(l),o])},list:function(l,o){return c("list",[String(l),o||{}])},market:function(q){return c("market",[String(q)])}};})();<\/script>';
+    const h = String(html);
+    if (/<head(\s[^>]*)?>/i.test(h)) return h.replace(/<head(\s[^>]*)?>/i, m => m + sdk);
+    if (/<html(\s[^>]*)?>/i.test(h)) return h.replace(/<html(\s[^>]*)?>/i, m => m + '<head>' + sdk + '</head>');
+    return sdk + h;
+  }
+  async function mountApp(iframe, url, s, oid) {
+    frames.set(iframe.contentWindow, { oid, s, lastAdd: 0 });
+    if (!isAppUrl(url)) { iframe.srcdoc = '<p style="font:16px sans-serif;padding:20px">This app link is not valid.</p>'; return; }
+    iframe.srcdoc = '<p style="font:16px sans-serif;padding:20px">Loading...</p>';
+    try {
+      const r = await fetch(url); if (!r.ok) throw 0;
+      iframe.srcdoc = appDoc(await r.text(), s, oid);
+    } catch { iframe.srcdoc = '<p style="font:16px sans-serif;padding:20px">Could not load this app.</p>'; }
+  }
+  const mkCache = {};
+  addEventListener('message', async e => {
+    const d = e.data; if (!d || d.__sw !== 1 || typeof d.id !== 'number') return;
+    const ctx = frames.get(e.source); if (!ctx) return;
+    const reply = (ok, v) => { try { e.source.postMessage({ __sw: 1, id: d.id, ok, v }, '*'); } catch {} };
+    try {
+      const a = Array.isArray(d.a) ? d.a : [], k = String(a[0] || '').slice(0, 40);
+      let v = null;
+      if (d.op === 'save' || d.op === 'load') {
+        if (!ctx.oid) throw new Error('Saving works once the app is shipped');
+        const lk = 'swarm.appdata.' + ctx.oid + '.' + k;
+        if (d.op === 'save') { const str = JSON.stringify(a[1] === undefined ? null : a[1]); if (str.length > 20000) throw new Error('Too big to save'); localStorage.setItem(lk, str); v = true; }
+        else { const raw = localStorage.getItem(lk); v = raw == null ? null : JSON.parse(raw); }
+      } else if (d.op === 'add' || d.op === 'list') {
+        if (!ctx.oid) throw new Error('Shared lists work once the app is shipped');
+        if (!/^[a-z0-9_-]{1,24}$/.test(k)) throw new Error('List names are 1 to 24 lowercase letters, numbers, - or _');
+        if (d.op === 'add') {
+          if (Date.now() - ctx.lastAdd < 1500) throw new Error('Slow down a little');
+          const obj = a[1]; if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('Entries must be objects');
+          const clean = JSON.parse(JSON.stringify(obj)); if (JSON.stringify(clean).length > 1000) throw new Error('Entry too big (1000 characters max)');
+          ctx.lastAdd = Date.now(); await Store.appAdd(ctx.oid, k, clean); v = true;
+        } else v = await Store.appList(ctx.oid, k, a[1] || {});
+      } else if (d.op === 'market') {
+        const q = String(a[0] || '').trim().slice(0, 60); if (!q) throw new Error('Say which coin');
+        const c = mkCache[q.toLowerCase()];
+        if (c && Date.now() - c.t < 30e3) v = c.v;
+        else { const r = await researchData(q); v = r.error ? null : { name: r.name, symbol: r.symbol, price: r.price, mc: r.mc, liq: r.liq, vol: r.vol, ch24: r.ch24 }; mkCache[q.toLowerCase()] = { t: Date.now(), v }; }
+      } else throw new Error('Unknown call');
+      reply(true, v);
+    } catch (er) { reply(false, (er && er.message) || 'That did not work'); }
+  });
+
+  return { template, render, researchData, ARTS, gist, guessKind, coinQuery, mountApp, appDoc, isAppUrl };
 })();

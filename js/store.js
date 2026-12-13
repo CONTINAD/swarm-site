@@ -8,7 +8,7 @@ window.Store = (() => {
     try { sb = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: false } }); } catch (e) { sb = null; }
   }
   const mode = sb ? 'cloud' : 'local';
-  const COLS = 'id,slug,name,ticker,job,descr,mission,image_url,banner_url,tweet,x,tg,web,gpu_pct,agents,gpu,builds,holders,mcap,paused,created_at,brief,kinds,prompts,who';
+  const COLS = 'id,slug,name,ticker,job,descr,mission,image_url,banner_url,tweet,x,tg,web,gpu_pct,agents,gpu,builds,holders,mcap,paused,created_at,brief,kinds,prompts,who,auto_every';
 
   /* ---------- small local helpers ---------- */
   const ls = {
@@ -30,7 +30,7 @@ window.Store = (() => {
     image: r.image_url || '', banner: r.banner_url || '', tweet: r.tweet || '', x: r.x || '', tg: r.tg || '', web: r.web || '',
     gpuPct: r.gpu_pct, agents: r.agents, gpu: +r.gpu, builds: r.builds, holders: r.holders, mcap: +r.mcap,
     paused: !!r.paused, created: Date.parse(r.created_at), official: r.slug === 'swarm', yours: !!myKey(r.slug),
-    brief: r.brief || '', kinds: r.kinds && r.kinds.length ? r.kinds : SW.ALL_KINDS.slice(), prompts: r.prompts || [], who: r.who || 'all'
+    brief: r.brief || '', kinds: r.kinds && r.kinds.length ? r.kinds : SW.ALL_KINDS.slice(), prompts: r.prompts || [], who: r.who || 'all', auto: r.auto_every || 0
   });
   const examples = () => SW.SEED.filter(s => s.slug !== 'swarm').map(s => SW.norm({ ...s, example: true }));
 
@@ -103,7 +103,7 @@ window.Store = (() => {
     }
     const p = {};
     const map = { desc: 'descr', mission: 'mission', image: 'image_url', banner: 'banner_url', tweet: 'tweet', x: 'x', tg: 'tg', web: 'web', paused: 'paused',
-                  job: 'job', brief: 'brief', kinds: 'kinds', prompts: 'prompts', who: 'who' };
+                  job: 'job', brief: 'brief', kinds: 'kinds', prompts: 'prompts', who: 'who', auto: 'auto_every' };
     for (const k in patch) if (map[k]) p[map[k]] = patch[k];
     const { error } = await sb.rpc('update_swarm', { p_slug: slug, p_key: key, p });
     if (error) throw err(error);
@@ -117,11 +117,81 @@ window.Store = (() => {
     try { ls.set('swarm.out.v1', all); } catch { /* storage full: keep going */ }
   }
 
-  async function listOutputs(s) {
-    if (mode === 'local' || s.example) return localOuts(s.slug);
-    const { data, error } = await sb.from('outputs').select('id,kind,input,data,engine,job_id,created_at').eq('swarm_id', s.id).order('created_at', { ascending: false }).limit(24);
+  const OCOLS = 'id,swarm_id,kind,input,data,engine,job_id,created_at,pinned,parent_id';
+  const mapOut = o => ({ id: o.id, swarmId: o.swarm_id, kind: o.kind, input: o.input, data: o.data, engine: o.engine, job: o.job_id,
+    created: Date.parse(o.created_at), pinned: !!o.pinned, parent: o.parent_id || null });
+  const PAGE = 24;
+  // newest first. opts.before: a timestamp (ms) to load the next page; pinned ones come back separately with listPinned
+  async function listOutputs(s, opts = {}) {
+    if (mode === 'local' || s.example) {
+      const all = localOuts(s.slug).filter(o => !o.hidden && !o.pinned);
+      return opts.before ? all.filter(o => o.created < opts.before).slice(0, PAGE) : all.slice(0, PAGE);
+    }
+    let q = sb.from('outputs').select(OCOLS).eq('swarm_id', s.id).eq('pinned', false);
+    if (opts.before) q = q.lt('created_at', new Date(opts.before).toISOString());
+    const { data, error } = await q.order('created_at', { ascending: false }).limit(PAGE);
     if (error) throw err(error);
-    return data.map(o => ({ id: o.id, kind: o.kind, input: o.input, data: o.data, engine: o.engine, job: o.job_id, created: Date.parse(o.created_at) }));
+    return data.map(mapOut);
+  }
+  async function listPinned(s) {
+    if (mode === 'local' || s.example) return localOuts(s.slug).filter(o => o.pinned && !o.hidden);
+    const { data, error } = await sb.from('outputs').select(OCOLS).eq('swarm_id', s.id).eq('pinned', true).order('created_at', { ascending: false }).limit(3);
+    if (error) return [];
+    return data.map(mapOut);
+  }
+  // one output by id (share links and the full-screen app page)
+  async function getOutput(id) {
+    if (mode === 'local') {
+      const all = ls.get('swarm.out.v1', {});
+      for (const slug of Object.keys(all)) { const o = all[slug].find(x => x.id === id && !x.hidden); if (o) return { ...o, slug }; }
+      return null;
+    }
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+    const { data, error } = await sb.from('outputs').select(OCOLS).eq('id', id).maybeSingle();
+    if (error || !data) return null;
+    return mapOut(data);
+  }
+  async function getSwarmById(id) {
+    if (mode === 'local') return null;
+    const { data } = await sb.from('swarms').select(COLS).eq('id', id).maybeSingle();
+    return data ? fromRow(data) : null;
+  }
+  // the creator pins (max 3), unpins or hides something on their own swarm
+  async function ownerOutput(s, id, action) {
+    if (mode === 'local' || s.example) {
+      const all = ls.get('swarm.out.v1', {}); const list = all[s.slug] || [];
+      if (action === 'pin' && list.filter(o => o.pinned && !o.hidden).length >= 3) throw new Error('You can pin 3. Unpin one first.');
+      list.forEach(o => { if (o.id !== id) return; if (action === 'pin') o.pinned = true; if (action === 'unpin') o.pinned = false; if (action === 'hide') { o.hidden = true; o.pinned = false; } });
+      ls.set('swarm.out.v1', all); return true;
+    }
+    const { error } = await sb.rpc('owner_output', { p_slug: s.slug, p_key: myKey(s.slug), p_output: id, p_action: action });
+    if (error) throw err(error);
+    return true;
+  }
+
+  /* ---------- shared lists for apps the swarm builds (window.swarm.add / list) ---------- */
+  async function appAdd(outputId, list, data) {
+    if (mode === 'local' || String(outputId).startsWith('l')) {
+      const k = 'swarm.applist.' + outputId + '.' + list, arr = ls.get(k, []);
+      const score = typeof data.score === 'number' && isFinite(data.score) ? data.score : null;
+      arr.unshift({ data, score, at: Date.now() }); try { ls.set(k, arr.slice(0, 300)); } catch {}
+      return true;
+    }
+    const { error } = await sb.rpc('app_add', { p_output: outputId, p_list: list, p_data: data, p_client: clientId });
+    if (error) throw err(error);
+    return true;
+  }
+  async function appList(outputId, list, opts = {}) {
+    const limit = Math.max(1, Math.min(100, +opts.limit || 20));
+    if (mode === 'local' || String(outputId).startsWith('l')) {
+      const arr = ls.get('swarm.applist.' + outputId + '.' + list, []);
+      const out = opts.top ? arr.filter(x => x.score != null).sort((a, b) => b.score - a.score) : arr;
+      return out.slice(0, limit);
+    }
+    const { data, error } = await sb.from('app_items').select('data,score,created_at').eq('output_id', outputId).eq('list', list)
+      .order(opts.top ? 'score' : 'created_at', { ascending: false, nullsFirst: false }).limit(limit);
+    if (error) throw err(error);
+    return data.map(x => ({ data: x.data, score: x.score == null ? null : +x.score, at: Date.parse(x.created_at) }));
   }
 
   async function listJobs(s) {
@@ -172,7 +242,7 @@ window.Store = (() => {
   }
 
   async function shipJob(s, job, data, kind) {
-    const out = { id: job.id, kind: kind || s.job, input: job.input, data, engine: 'template', created: Date.now(), job: job.id };
+    const out = { id: job.id, kind: kind || s.job, input: job.input, data, engine: 'template', created: Date.now(), job: job.id, parent: job.parent_id || null };
     if (mode === 'local' || job.local) { saveLocalOut(s.slug, out); return out; }
     const { data: r, error } = await sb.rpc('ship_job', { p_job: job.id, p_client: clientId, p_data: data, p_kind: out.kind });
     if (error) throw err(error);
@@ -187,7 +257,7 @@ window.Store = (() => {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'jobs', filter: 'swarm_id=eq.' + s.id }, p => onJob && onJob(p.new))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'outputs', filter: 'swarm_id=eq.' + s.id }, p => {
         const o = p.new; if (o.hidden) return;
-        onOutput && onOutput({ id: o.id, kind: o.kind, input: o.input, data: o.data, engine: o.engine, job: o.job_id, created: Date.parse(o.created_at) });
+        onOutput && onOutput(mapOut(o));
       })
       .subscribe();
     return () => sb.removeChannel(ch);
@@ -215,5 +285,5 @@ window.Store = (() => {
   }
 
   return { mode, clientId, myKey, setKey, listSwarms, getSwarm, uploadImage, launch, checkKey, update,
-           listOutputs, listJobs, addJob, runJob, aiReady, stepJob, shipJob, subscribe, votes, vote, report };
+           listOutputs, listPinned, getOutput, getSwarmById, ownerOutput, appAdd, appList, listJobs, addJob, runJob, aiReady, stepJob, shipJob, subscribe, votes, vote, report };
 })();
