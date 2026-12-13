@@ -421,9 +421,17 @@
       gallery.appendChild(el); exampleEls.push(el);
     }
     // real, playable example builds: the bar for what a swarm makes
-    for (const key of (s.job === 'apps' ? ['tap', 'pulse', 'board'] : appsOk ? ['tap'] : [])) {
+    const showKeys = s.job === 'apps' ? ['tap', 'curve', 'pulse', 'bag', 'board'] : !appsOk ? [] : s.job === 'memes' ? ['bag', 'tap'] : s.job === 'research' ? ['pulse'] : ['board', 'tap'];
+    for (const key of showKeys) {
       const el = await OUT.render({ kind: 'apps', input: '', data: { showcase: key }, example: true }, s);
       gallery.appendChild(el); exampleEls.push(el);
+    }
+    // an odd count leaves a hole in the grid: fill it with the next move
+    if ((ex.length + showKeys.length) % 2) {
+      const cta = document.createElement('div'); cta.className = 'out ex-cta';
+      cta.innerHTML = `<img src="assets/bee-a.webp" alt="" width="120" height="120" loading="lazy"><h3>Your idea next</h3><p>Ask for a game, a tool, a tracker, anything. The swarm plans it, builds it, tests it and ships it right here.</p><button type="button" class="pill pill-honey">Write a prompt</button>`;
+      cta.querySelector('button').addEventListener('click', () => { const t = document.getElementById('askIn'); t.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'center' }); setTimeout(() => t.focus({ preventScroll: true }), RM ? 0 : 450); });
+      gallery.appendChild(cta); exampleEls.push(cta);
     }
   }
 

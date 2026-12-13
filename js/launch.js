@@ -42,6 +42,7 @@
   function renderKinds() {
     kp.innerHTML = SW.ALL_KINDS.map(k => { const K = SW.KINDS[k], on = st.kinds.has(k);
       return `<button type="button" class="kp${on ? ' on' : ''}" data-k="${k}" aria-pressed="${on}"><img src="${K.art}" alt=""><b>${K.label}</b><span>${K.hint}${K.ai ? ' · needs AI' : ''}</span></button>`; }).join('');
+    const sh = document.getElementById('ships'); if (sh) sh.hidden = !st.kinds.has('apps');
   }
   kp.addEventListener('click', e => {
     const b = e.target.closest('.kp'); if (!b) return;

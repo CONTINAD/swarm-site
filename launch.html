@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css?v=5">
-<link rel="stylesheet" href="css/app.css?v=5">
+<link rel="stylesheet" href="css/app.css?v=8">
 </head>
 <body class="app">
 <header id="nav"></header>
@@ -103,6 +103,15 @@
         <p class="hint">Pick a starting point, then say it in your own words. You can change all of this any time after launch.</p>
         <p class="sublabel" id="jp-l">Starting point</p>
         <div class="jobpick" id="jobpick" role="radiogroup" aria-labelledby="jp-l"></div>
+        <div class="lx-ships" id="ships">
+          <p class="sublabel">Your swarm can build things like</p>
+          <div class="ships">
+            <a href="app.html?ex=tap" target="_blank" rel="noopener"><img src="assets/ex/tap.webp" alt="" width="720" height="504" loading="lazy"><span>Tap Swarm</span></a>
+            <a href="app.html?ex=curve" target="_blank" rel="noopener"><img src="assets/ex/curve.webp" alt="" width="720" height="504" loading="lazy"><span>Curve Lab</span></a>
+            <a href="app.html?ex=pulse" target="_blank" rel="noopener"><img src="assets/ex/pulse.webp" alt="" width="720" height="504" loading="lazy"><span>Price Pulse</span></a>
+          </div>
+          <p>Real example builds. Tap one to play it.</p>
+        </div>
         <div class="f">
           <label for="brief">Instructions for the swarm <span class="opt">(your words, up to 1,500 characters)</span></label>
           <textarea id="brief" class="tall" maxlength="1500"></textarea>
@@ -170,9 +179,9 @@
 <script src="vendor/supabase.js"></script>
 <script src="js/config.js?v=2"></script>
 <script src="js/data.js?v=3"></script>
-<script src="js/common.js?v=2"></script>
+<script src="js/common.js?v=3"></script>
 <script src="js/store.js?v=4"></script>
 <script src="js/picker.js?v=2"></script>
-<script src="js/launch.js?v=3"></script>
+<script src="js/launch.js?v=4"></script>
 </body>
 </html>

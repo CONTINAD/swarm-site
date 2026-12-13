@@ -413,3 +413,21 @@ body.appview{margin:0;height:100svh;display:flex;flex-direction:column;backgroun
 .out-b p.feats{font-weight:800;color:var(--ink)}
 .out-b p.exnote{font-size:12px;color:var(--ink-3)}
 @media (prefers-reduced-motion:reduce){.appshot img,.appshot .play{transition:none}}
+/* filler card when the example grid has an odd count */
+.out.ex-cta{align-items:center;justify-content:center;text-align:center;gap:10px;padding:28px 24px;background:linear-gradient(180deg,#e6f3fe 0%,#fff8e1 100%);border:2px dashed rgba(246,179,0,.55);min-height:320px}
+.out.ex-cta img{width:120px;height:auto;filter:drop-shadow(0 14px 18px rgba(15,34,56,.18))}
+.out.ex-cta h3{font-family:var(--f-display);font-weight:700;font-size:24px;line-height:1.1;margin:4px 0 0;color:var(--ink)}
+.out.ex-cta p{max-width:30ch;margin:0;font-size:14px;color:var(--ink-2,#3b4a5e)}
+.out.ex-cta .pill{margin-top:6px}
+/* launch: a peek at what a swarm ships */
+.lx-ships{display:flex;flex-direction:column;gap:10px;margin-top:4px;padding:14px;border-radius:18px;background:#f6f9fc}
+.lx-ships[hidden]{display:none}
+.lx-ships .ships{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.lx-ships .sublabel{margin:0}
+.lx-ships .ships a{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:900;color:var(--ink);text-decoration:none}
+.lx-ships .ships img{width:100%;height:auto;aspect-ratio:720/504;object-fit:cover;border-radius:10px;box-shadow:0 6px 14px rgba(15,34,56,.14);transition:transform .2s}
+.lx-ships .ships a:hover img,.lx-ships .ships a:focus-visible img{transform:translateY(-2px) scale(1.03)}
+.lx-ships>p:last-child{font-size:12px;color:var(--ink-3);margin:0}
+/* inner-page nav: keep the launch button on one line on small phones */
+.nav .pill{white-space:nowrap}
+@media (max-width:420px){.nav-long{display:none}}

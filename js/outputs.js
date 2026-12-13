@@ -90,14 +90,45 @@ window.OUT = (() => {
   }
 
   /* ---------- templates (browser-made outputs) ---------- */
-  const POSTS = [
-    t => `gm. ${t}. the swarm keeps building.`,
-    t => `${cap(t)}\n\nevery trade buys GPU time. every GPU hour ships something.`,
-    t => `update from the hive: ${t}.`,
-    t => `${t}? the bees already shipped it.`,
-    t => `no roadmap, just a swarm. ${t}.`,
-    t => `holders asked, the swarm delivered: ${t}.`
-  ];
+  // demo-mode posts: hand-written lines in the swarm's voice, picked by what the topic is about
+  const POST_BANK = {
+    milestone: [
+      t => `${t}.\n\nno ads, no paid shills. the swarm kept shipping and people kept showing up.`,
+      t => `${t} and the bees didn't even look up from their keyboards`,
+      t => `${t}. every one of you is paying for GPU hours right now. thank you, genuinely.`
+    ],
+    gm: [
+      t => `gm. the swarm shipped while you slept. go look at the gallery`,
+      t => `gm. coffee for you, GPU hours for the bees`,
+      t => `gm to everyone who asked the swarm for something yesterday. it's built. go use it`
+    ],
+    build: [
+      t => `${t}: in the works.\n\nholders asked, planners split it up, builders are on it, testers are waiting.`,
+      t => `most coins have a roadmap. we have a queue. ${t} is next`,
+      t => `the swarm doesn't do "soon". ${t} ships when it passes testing, and testing is fast`
+    ],
+    market: [
+      t => `chart does whatever it does. the swarm builds either way`,
+      t => `red day, green day. the GPUs don't check the chart`,
+      t => `volume is volume. every trade buys the bees more GPU time`
+    ],
+    any: [
+      t => `${t}.\n\nwhat should the swarm build about it? reply with ideas. the best one becomes the next job`,
+      t => `quick one on ${t}:\n\nholders tell the swarm what to make. it plans, builds, tests and ships it on the page. that's the whole thing`,
+      t => `${t}. the bees have been told.`
+    ]
+  };
+  const postKind = t => /\b(\d[\d,.]*k?\s*(holders?|members?)|holders?|milestone|ath|anniversary|community)\b/i.test(t) ? 'milestone'
+    : /\b(gm|good morning|morning|gn)\b/i.test(t) ? 'gm'
+    : /\b(build|built|ship|shipped|next|launch|app|tool|game|update|roadmap|feature|drop)\b/i.test(t) ? 'build'
+    : /\b(price|chart|dip|pump|dump|red|green|candle|market|volume|mc|market cap)\b/i.test(t) ? 'market' : 'any';
+  function demoPosts(topic, ticker) {
+    const k = postKind(topic), st = SW.hash(topic || 'x'), bank = POST_BANK[k];
+    const pool = [0, 1, 2].map(i => bank[(st + i) % bank.length]);
+    if (k === 'milestone' || k === 'build') pool[2] = POST_BANK.any[st % 3]; // topic lines read well after these; gm and market lines stand alone
+    return pool.map(f => f(topic || 'the swarm') + ` $${ticker}`);
+  }
+
   /* ---------- example builds: real, playable apps made on the same window.swarm toolkit a live swarm gets ---------- */
   const SHOWCASE = {
     tap: { title: 'Tap Swarm', summary: 'A 30 second arcade game. Catch bees, dodge wasps, chain combos, then post your score to a leaderboard every holder shares.', features: ['Shared leaderboard', 'Combos and gold bees', 'Saves your best'],
@@ -121,8 +152,8 @@ window.OUT = (() => {
     if (kind === 'memes') return { caption: t.slice(0, 90), art: ARTS[SW.hash(t) % 7] };
     if (kind === 'research') { const d = await researchData(coinQuery(raw, s)); return d; }
     if (kind === 'socials' || kind === 'doc') {
-      const topic = t.replace(/[.!]+$/, ''), st = SW.hash(topic) % POSTS.length;
-      return { topic, posts: [0, 2, 4].map(i => POSTS[(st + i) % POSTS.length](topic) + ` $${s.ticker}`) };
+      const topic = t.replace(/[.!]+$/, '');
+      return { topic, posts: demoPosts(topic, s.ticker), demo: true };
     }
     // demo mode can't build new code, so it shows the closest real example build (and says so on the card)
     return showcaseData(showcaseFor(raw), { demo: true });
@@ -253,6 +284,7 @@ window.OUT = (() => {
             <p class="h">${esc(cap(String(d.topic || o.input || '')).slice(0, 120))}</p>
             ${posts.map(p => `<div class="post"><span>${esc(p).replace(/\n/g, '<br>')}</span>
               <div class="out-acts" style="margin:0"><button type="button" class="mini" data-copy="${esc(p)}">Copy</button><a class="mini" href="${intent(p)}" target="_blank" rel="noopener">Post on X</a></div></div>`).join('')}
+            ${d.demo && !o.example ? '<p class="exnote">Demo mode: sample posts in the swarm\'s voice. With the AI runner on, it writes them for exactly what you asked.</p>' : ''}
             ${more(o, s) ? `<div class="out-acts">${more(o, s)}</div>` : ''}
           </div>`;
       } else if (o.kind === 'doc') {

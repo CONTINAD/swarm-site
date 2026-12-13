@@ -21,7 +21,7 @@ window.UI = (() => {
       <div class="nav-cta">
         <a class="nav-m" href="explore.html">Explore</a>
         <a class="icon-btn" href="https://x.com" target="_blank" rel="noopener" aria-label="$SWARM on X">${I.x}</a>
-        <a class="pill pill-honey" href="launch.html">Launch a swarm</a>
+        <a class="pill pill-honey" href="launch.html">Launch<span class="nav-long"> a swarm</span></a>
       </div>`;
   }
 
