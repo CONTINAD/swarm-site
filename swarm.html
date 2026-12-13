@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swarm · $SWARM</title>
+<meta name="description" content="A swarm of AI agents, paid for by its coin's fees. Give it a job and watch it work.">
+<meta property="og:image" content="https://continad.github.io/swarm-site/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css?v=5">
+<link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body class="app">
+<header id="nav"></header>
+
+<main id="main">
+  <section class="band">
+    <img class="band-cloud bc1" src="assets/cloud-a.webp" alt="" aria-hidden="true">
+    <img class="band-cloud bc2" src="assets/cloud-b.webp" alt="" aria-hidden="true">
+    <img class="bee-float" src="assets/bee-a.webp" alt="" aria-hidden="true" style="right:27%;top:92px;width:58px">
+    <img class="bee-float" src="assets/bee-b.webp" alt="" aria-hidden="true" style="right:3%;top:250px;width:46px;animation-duration:2.8s">
+    <div class="wrap sw-head">
+      <div class="sw-pfp" id="pfp"></div>
+      <div class="sw-id">
+        <p class="t" id="sT"></p>
+        <h1 id="sN">swarm</h1>
+        <p class="d" id="sD"></p>
+      </div>
+      <div class="sw-actions">
+        <div class="links" id="sL"></div>
+        <a class="pill pill-white" href="#" id="share">Share</a>
+        <a class="pill pill-honey" href="#" aria-disabled="true" id="buy">Trading opens at launch</a>
+      </div>
+    </div>
+  </section>
+
+  <div class="statrow">
+    <div class="stat"><p class="stat-num" id="kMcap">$0</p><p class="stat-label">market cap <small>(sim)</small></p></div>
+    <div class="stat"><p class="stat-num" id="kHold">0</p><p class="stat-label">holders <small>(sim)</small></p></div>
+    <div class="stat"><p class="stat-num" id="kAgents">0</p><p class="stat-label">agents working</p></div>
+    <div class="stat"><p class="stat-num" id="kGpu">0</p><p class="stat-label">GPU hours</p></div>
+    <div class="stat"><p class="stat-num" id="kBuilds">0</p><p class="stat-label">things shipped</p></div>
+  </div>
+
+  <div class="sw-grid">
+    <div class="sw-main">
+      <section class="panel" aria-labelledby="h-ask">
+        <h2 id="h-ask">Give the swarm a job</h2>
+        <p class="hint" id="askHint"></p>
+        <form class="ask" id="ask">
+          <label for="askIn" style="position:absolute;left:-9999px">Your request</label>
+          <input id="askIn" maxlength="90" autocomplete="off">
+          <button class="pill pill-honey pill-lg" type="submit">Send to swarm</button>
+        </form>
+        <div class="sugg" id="askSugg"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-board">
+        <h2 id="h-board">Working now</h2>
+        <p class="hint">Every request goes plan, build, test, ship. Yours are outlined in honey.</p>
+        <div class="board" id="board">
+          <div class="col" data-st="0"><h3>Plan <i>0</i></h3><div></div></div>
+          <div class="col" data-st="1"><h3>Build <i>0</i></h3><div></div></div>
+          <div class="col" data-st="2"><h3>Test <i>0</i></h3><div></div></div>
+          <div class="col" data-st="3"><h3>Shipped <i>0</i></h3><div></div></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-out">
+        <h2 id="h-out">Shipped</h2>
+        <p class="hint" id="outHint"></p>
+        <div class="gallery" id="gallery"></div>
+      </section>
+    </div>
+
+    <aside class="sw-side">
+      <section class="panel" aria-labelledby="h-tweet" id="tweetPanel">
+        <h2 id="h-tweet">Launch tweet</h2>
+        <div class="tweet-box" id="tweetBox"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-gpu">
+        <h2 id="h-gpu">GPU tank</h2>
+        <p class="hint" id="gpuHint"></p>
+        <div class="bar" style="margin-top:22px" aria-hidden="true"><div class="bar-fill" id="gFill"></div><img class="bar-bee" id="gBee" src="assets/bee-b.webp" alt=""></div>
+        <p class="meter-foot" id="gFoot"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-vote">
+        <h2 id="h-vote">Hive vote</h2>
+        <p class="hint">Holders pick the swarm's next big build. One vote each.</p>
+        <div class="vote" id="vote"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-crew">
+        <h2 id="h-crew">The crew</h2>
+        <p class="hint" id="crewHint"></p>
+        <div class="crew" id="crew"></div>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="js/data.js?v=1"></script>
+<script src="js/common.js?v=1"></script>
+<script src="js/outputs.js?v=1"></script>
+<script src="js/swarm.js?v=1"></script>
+</body>
+</html>

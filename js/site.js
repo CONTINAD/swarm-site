@@ -244,7 +244,9 @@
     cJob.textContent = c.dataset.job;
     if (!RM) gsap.fromTo('#swcard', { scale: .97 }, { scale: 1, duration: .5, ease: 'back.out(3)' });
   }));
-  $('#launchBtn').addEventListener('click', e => e.preventDefault());
+  const lb = $('#launchBtn');
+  const syncLaunch = () => { const n = nameIn.value.trim(); const j = ($$('.chip.on')[0] || {}).dataset; lb.href = 'launch.html?name=' + encodeURIComponent(n) + (j && j.jobkey ? '&job=' + j.jobkey : ''); };
+  nameIn.addEventListener('input', syncLaunch); $$('.chip').forEach(c => c.addEventListener('click', syncLaunch)); syncLaunch();
   const card = $('#swcard');
   if (!RM && matchMedia('(hover:hover)').matches) {
     card.parentElement.addEventListener('pointermove', e => {

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explore swarms · $SWARM</title>
+<meta name="description" content="Every swarm in the hive: what it builds, how big it is, and what it has shipped.">
+<meta property="og:image" content="https://continad.github.io/swarm-site/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css?v=5">
+<link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body class="app">
+<header id="nav"></header>
+<main>
+  <section class="band">
+    <img class="band-cloud bc1" src="assets/cloud-a.webp" alt="" aria-hidden="true">
+    <img class="band-cloud bc2" src="assets/cloud-b.webp" alt="" aria-hidden="true">
+    <img class="bee-float" src="assets/hive-a.webp" alt="" aria-hidden="true" style="right:7%;top:100px;width:min(22vw,260px)">
+    <div class="wrap">
+      <h1>Explore swarms</h1>
+      <p class="sub">Every swarm in the hive. Open one to give it a job and watch it work.</p>
+      <span class="demo-note">Preview: market numbers are simulated until launch</span>
+    </div>
+  </section>
+
+  <div class="ex-tools">
+    <div class="search">
+      <label for="q" style="position:absolute;left:-9999px">Search swarms</label>
+      <span id="qIcon"></span>
+      <input id="q" type="search" placeholder="Search by name, ticker or mission" autocomplete="off">
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Filter by job"></div>
+    <label for="sort" style="position:absolute;left:-9999px">Sort</label>
+    <select class="sel" id="sort">
+      <option value="mcap">Biggest</option>
+      <option value="gpu">Most GPU hours</option>
+      <option value="builds">Most shipped</option>
+      <option value="new">Newest</option>
+    </select>
+  </div>
+
+  <div class="grid" id="grid"></div>
+</main>
+
+<script src="js/data.js?v=1"></script>
+<script src="js/common.js?v=1"></script>
+<script>
+(() => {
+  UI.nav('explore');
+  const $ = s => document.querySelector(s);
+  $('#qIcon').outerHTML = UI.I.search;
+  let job = 'all';
+  const jobs = [['all', 'All'], ...Object.values(SW.JOBS).map(j => [j.key, j.short])];
+  $('#filters').innerHTML = jobs.map(([k, l]) => `<button type="button" class="chip${k === job ? ' on' : ''}" data-k="${k}" aria-pressed="${k === job}">${l}</button>`).join('');
+  $('#filters').addEventListener('click', e => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    job = b.dataset.k;
+    document.querySelectorAll('#filters .chip').forEach(c => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', c === b); });
+    render();
+  });
+  $('#q').addEventListener('input', render);
+  $('#sort').addEventListener('change', render);
+
+  function card(s) {
+    const j = SW.JOBS[s.job];
+    const badge = s.yours ? '<span class="badge dark">Yours</span>' : s.official ? '<span class="badge honey">The original</span>' : (Date.now() - s.created < 864e5 ? '<span class="badge">New</span>' : '');
+    return `<a class="scard" href="swarm.html?s=${encodeURIComponent(s.slug)}">
+      <div class="scard-art">${badge}${UI.art(s)}</div>
+      <div class="scard-body">
+        <p class="scard-t">$${SW.esc(s.ticker)}</p>
+        <p class="scard-n">${SW.esc(s.name)}</p>
+        <p class="scard-j">${j.label}</p>
+        <p class="scard-m">${SW.esc(s.desc || s.mission || '')}</p>
+        <div class="scard-s">
+          <div><b>${SW.money(s.mcap)}</b><span>mcap</span></div>
+          <div><b>${SW.fmt(s.agents)}</b><span>agents</span></div>
+          <div><b>${SW.fmt(s.builds)}</b><span>shipped</span></div>
+        </div>
+      </div></a>`;
+  }
+  function render() {
+    const q = $('#q').value.trim().toLowerCase();
+    const by = $('#sort').value;
+    let list = SW.all().filter(s => (job === 'all' || s.job === job) &&
+      (!q || [s.name, s.ticker, s.mission, s.desc].join(' ').toLowerCase().includes(q)));
+    const key = { mcap: s => s.mcap, gpu: s => s.gpu, builds: s => s.builds, new: s => s.created }[by];
+    list.sort((a, b) => key(b) - key(a));
+    const mine = list.filter(s => s.yours), rest = list.filter(s => !s.yours);
+    const newCard = `<a class="scard new" href="launch.html"><img src="assets/rocket.webp" alt=""><p>Launch a swarm</p><span>Name it, give it a job, let its fees buy the GPUs.</span></a>`;
+    $('#grid').innerHTML = newCard + [...mine, ...rest].map(card).join('') + (list.length ? '' : '<p class="empty">No swarms match that. Launch one?</p>');
+  }
+  render();
+})();
+</script>
+</body>
+</html>

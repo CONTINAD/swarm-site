@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launch a swarm · $SWARM</title>
+<meta name="description" content="Launch a coin with its own AI swarm. Its fees pay for GPUs and the swarm gets to work.">
+<meta property="og:title" content="Launch a swarm · $SWARM">
+<meta property="og:image" content="https://continad.github.io/swarm-site/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css?v=5">
+<link rel="stylesheet" href="css/app.css?v=1">
+</head>
+<body class="app">
+<header id="nav"></header>
+
+<main>
+  <section class="band">
+    <img class="band-cloud bc1" src="assets/cloud-a.webp" alt="" aria-hidden="true">
+    <img class="band-cloud bc2" src="assets/cloud-b.webp" alt="" aria-hidden="true">
+    <img class="bee-float" src="assets/rocket.webp" alt="" aria-hidden="true" style="right:8%;top:96px;width:min(20vw,230px)">
+    <div class="wrap">
+      <h1>Launch a swarm</h1>
+      <p class="sub">Your coin, plus its own crew of AI agents. Every trade's fees buy GPU time, and the swarm spends it on the job you give it.</p>
+      <span class="demo-note">Preview: launches run in demo mode until $SWARM goes live</span>
+    </div>
+  </section>
+
+  <form class="lx" id="lx" novalidate>
+    <div class="lx-form">
+
+      <section class="panel" aria-labelledby="h-coin">
+        <h2 id="h-coin">Your coin</h2>
+        <p class="hint">What people see on the board and on pump.fun.</p>
+
+        <label class="drop" id="drop">
+          <div class="drop-img" id="dropImg"><img class="ph" src="assets/bee-a.webp" alt=""></div>
+          <div>
+            <b id="dropT">Add an image</b>
+            <span id="dropS">PNG, JPG, WEBP or GIF. Square works best. Drop it here or click.</span>
+          </div>
+          <input type="file" id="img" accept="image/png,image/jpeg,image/webp,image/gif">
+        </label>
+
+        <div class="f-row">
+          <div class="f">
+            <label for="name">Name</label>
+            <input id="name" maxlength="20" placeholder="moonbees" autocomplete="off" spellcheck="false" required>
+            <span class="err" id="e-name"></span>
+          </div>
+          <div class="f">
+            <label for="ticker">Ticker</label>
+            <div class="prefix"><span>$</span><input id="ticker" maxlength="10" placeholder="MOONBEES" autocomplete="off" spellcheck="false" required></div>
+            <span class="err" id="e-ticker"></span>
+          </div>
+        </div>
+        <div class="f">
+          <label for="desc">Description <small>(optional)</small></label>
+          <textarea id="desc" maxlength="240" placeholder="A swarm of bees that ships one meme for every green candle."></textarea>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-links">
+        <h2 id="h-links">Links</h2>
+        <p class="hint">All optional. Add your launch tweet and it shows up on your swarm's page.</p>
+        <div class="f">
+          <label for="tweet">Launch tweet <small>(x.com or twitter.com link)</small></label>
+          <input id="tweet" inputmode="url" placeholder="https://x.com/you/status/1234567890" autocomplete="off">
+          <span class="err" id="e-tweet"></span>
+          <div id="tweetChip"></div>
+        </div>
+        <div class="f-row">
+          <div class="f">
+            <label for="x">X account</label>
+            <input id="x" inputmode="url" placeholder="@yourcoin or https://x.com/yourcoin" autocomplete="off">
+            <span class="err" id="e-x"></span>
+          </div>
+          <div class="f">
+            <label for="tg">Telegram</label>
+            <input id="tg" inputmode="url" placeholder="https://t.me/yourcoin" autocomplete="off">
+            <span class="err" id="e-tg"></span>
+          </div>
+        </div>
+        <div class="f">
+          <label for="web">Website</label>
+          <input id="web" inputmode="url" placeholder="https://yourcoin.xyz" autocomplete="off">
+          <span class="err" id="e-web"></span>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-job">
+        <h2 id="h-job">Give it a job</h2>
+        <p class="hint">What the swarm works on. Holders can send it requests once it's live.</p>
+        <div class="jobpick" id="jobpick" role="radiogroup" aria-labelledby="h-job"></div>
+        <div class="f">
+          <label for="mission">First mission</label>
+          <textarea id="mission" maxlength="200" placeholder="Ship one free tool for the trenches every day."></textarea>
+          <div class="sugg" id="sugg"></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-fees">
+        <h2 id="h-fees">Fees</h2>
+        <p class="hint">How creator fees split between the swarm's GPUs and you. More to GPUs means a bigger, faster swarm.</p>
+        <div class="split">
+          <div class="split-bar" aria-hidden="true"><div class="gpu" id="gpuBar">90% GPUs</div><div class="you" id="youBar">10% you</div></div>
+          <label class="sr-only" for="split" style="position:absolute;left:-9999px">Share of fees to GPUs</label>
+          <input type="range" id="split" min="50" max="100" step="5" value="90">
+          <p class="split-note" id="splitNote">At $10K daily volume that's about 11 GPU hours a day.</p>
+        </div>
+      </section>
+    </div>
+
+    <aside class="lx-side">
+      <div class="pcard" id="pcard" aria-live="polite">
+        <div class="pcard-sky" id="pSky"></div>
+        <div class="pcard-body">
+          <p class="t" id="pT">$TICKER</p>
+          <p class="n" id="pN">your swarm</p>
+          <p class="d" id="pD">Builds apps</p>
+          <div class="links" id="pL"></div>
+          <div class="row">
+            <div><p class="k">Starting swarm</p><p class="v" id="pA">24 agents</p></div>
+            <div><p class="k">To GPUs</p><p class="v" id="pG">90% of fees</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel lx-go">
+        <p class="kicker">Ready check</p>
+        <ul class="checklist" id="check">
+          <li data-k="img">Image</li>
+          <li data-k="name">Name and ticker</li>
+          <li data-k="job">Job</li>
+          <li data-k="links">Launch tweet or a link</li>
+        </ul>
+        <button class="pill pill-honey pill-lg" type="submit" id="go">Launch swarm (demo)</button>
+        <p>Demo launches are saved in this browser only. Nothing is onchain and no wallet is needed. Real launches open with $SWARM.</p>
+      </div>
+    </aside>
+  </form>
+</main>
+
+<div class="liftoff" id="liftoff" aria-hidden="true">
+  <div><img src="assets/rocket.webp" alt=""><p id="liftT">moonbees is live</p><span>Waking up the swarm...</span></div>
+</div>
+
+<script src="vendor/gsap.min.js"></script>
+<script src="js/data.js?v=1"></script>
+<script src="js/common.js?v=1"></script>
+<script src="js/launch.js?v=1"></script>
+</body>
+</html>
