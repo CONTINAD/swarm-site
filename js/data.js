@@ -7,6 +7,7 @@ window.SW = (() => {
       pitch: 'Ships small web apps and tools. You give it an idea, it plans, builds, tests and ships.',
       ask: 'Describe an app', placeholder: 'a tip calculator for pump.fun traders',
       examples: ['a holder heatmap', 'a bonding curve calculator', 'a meme price alert page'],
+      brief: 'Build small, free web tools and games for our holders and for anyone trading Solana memecoins. Mobile first, fast, friendly. Every build should make people want to share the coin.',
       bg: ['plan the screens', 'write the core logic', 'wire the data feed', 'polish the layout', 'test on phones', 'fix a layout bug', 'add a share card']
     },
     memes: {
@@ -14,6 +15,7 @@ window.SW = (() => {
       pitch: 'A meme factory. Give it a caption or a vibe and it ships a ready-to-post image.',
       ask: 'Give it a caption', placeholder: 'when the dev buys the dip with you',
       examples: ['gm to holders only', 'fees go brrr', 'we are so early'],
+      brief: 'Make memes about our coin and our holders. Short, punchy, inside jokes welcome. Never mean to real people.',
       bg: ['sketch a format', 'pick the punchline', 'render the bees', 'test captions on the hive', 'resize for X', 'pick the best of 4']
     },
     research: {
@@ -21,6 +23,7 @@ window.SW = (() => {
       pitch: 'Pulls live market data on any coin and writes a short, plain report. No calls, just numbers.',
       ask: 'Coin name or ticker', placeholder: 'ticker, name or mint address',
       examples: ['bonk', 'popcat', 'jup'],
+      brief: 'Look up coins with live numbers and explain them in plain words. Point out risks like thin liquidity or sell pressure. Never tell anyone to buy or sell.',
       bg: ['scan new migrations', 'pull liquidity data', 'check holder spread', 'compare volume', 'write a summary', 'double-check numbers']
     },
     socials: {
@@ -28,9 +31,22 @@ window.SW = (() => {
       pitch: 'Writes posts, replies and threads in your coin’s voice, ready to copy and post.',
       ask: 'What should it post about?', placeholder: 'we just hit 1,000 GPU hours',
       examples: ['a new holder milestone', 'our next build', 'gm thread'],
+      brief: 'Write posts and threads for our X account. Friendly, confident, a bit funny, never cringe. Celebrate holders and every thing the swarm ships.',
       bg: ['read the timeline', 'draft three hooks', 'pick a voice', 'trim to one line', 'schedule the thread', 'reply to holders']
     }
   };
+
+  // what a swarm can make. 'auto' lets the swarm decide from the prompt.
+  const KINDS = {
+    auto: { key: 'auto', label: 'Anything', hint: 'The swarm picks what to make' },
+    apps: { key: 'apps', label: 'App', hint: 'Tools, games, trackers, sites', art: 'assets/box-a.webp' },
+    memes: { key: 'memes', label: 'Meme', hint: 'An image with a caption', art: 'assets/meme.webp' },
+    socials: { key: 'socials', label: 'Posts', hint: 'Posts or a thread for X', art: 'assets/mega.webp' },
+    research: { key: 'research', label: 'Research', hint: 'Live numbers on a coin', art: 'assets/research.webp' },
+    doc: { key: 'doc', label: 'Write-up', hint: 'Plans, lore, guides, FAQs', art: 'assets/hive-a.webp', ai: true }
+  };
+  const ALL_KINDS = ['apps', 'memes', 'socials', 'research', 'doc'];
+  const norm = s => s && ({ ...s, brief: s.brief || '', kinds: s.kinds && s.kinds.length ? s.kinds : ALL_KINDS.slice(), prompts: s.prompts || [], who: s.who || 'all' });
 
   const SEED = [
     { slug: 'swarm', name: 'swarm', ticker: 'SWARM', job: 'apps', agents: 312, gpu: 1284, builds: 47, holders: 2210, mcap: 1840000, gpuPct: 100, mission: 'Ship one free tool for the trenches every day.', created: Date.now() - 864e5 * 12, official: true },
@@ -46,7 +62,7 @@ window.SW = (() => {
   const KEY = 'swarm.mine.v1';
   const mine = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
   const saveMine = list => localStorage.setItem(KEY, JSON.stringify(list));
-  const all = () => [...mine().map(s => ({ ...s, yours: true })), ...SEED];
+  const all = () => [...mine().map(s => ({ ...s, yours: true })), ...SEED].map(norm);
   const get = slug => all().find(s => s.slug === slug);
   const upsert = s => { const l = mine().filter(x => x.slug !== s.slug); l.unshift(s); saveMine(l); };
 
@@ -61,5 +77,5 @@ window.SW = (() => {
   // a small seeded random so every swarm looks the same on every visit
   const rng = seed => { let s = hash(seed) || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 
-  return { JOBS, SEED, mine, all, get, upsert, slugify, tickerOf, hash, fmt, money, ago, esc, rng };
+  return { JOBS, KINDS, ALL_KINDS, norm, SEED, mine, all, get, upsert, slugify, tickerOf, hash, fmt, money, ago, esc, rng };
 })();

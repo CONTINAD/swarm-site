@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css?v=5">
-<link rel="stylesheet" href="css/app.css?v=2">
+<link rel="stylesheet" href="css/app.css?v=3">
 </head>
 <body class="app">
 <header id="nav"></header>
@@ -51,14 +51,19 @@
   <div class="sw-grid">
     <div class="sw-main">
       <section class="panel" aria-labelledby="h-ask">
-        <h2 id="h-ask">Give the swarm a job</h2>
+        <h2 id="h-ask">Prompt the swarm</h2>
         <p class="hint" id="askHint"></p>
-        <form class="ask" id="ask">
-          <label for="askIn" style="position:absolute;left:-9999px">Your request</label>
-          <input id="askIn" maxlength="90" autocomplete="off">
-          <button class="pill pill-honey pill-lg" type="submit">Send to swarm</button>
+        <form class="ask2" id="ask">
+          <div class="tweak-chip" id="tweakChip" hidden></div>
+          <label for="askIn" class="sr-only" style="position:absolute;left:-9999px">Your prompt</label>
+          <textarea id="askIn" maxlength="500" rows="2" autocomplete="off"></textarea>
+          <div class="ask-row">
+            <div class="kindrow" id="askKinds" role="radiogroup" aria-label="What to make"></div>
+            <button class="pill pill-honey pill-lg" type="submit">Send to swarm</button>
+          </div>
         </form>
         <div class="sugg" id="askSugg"></div>
+        <p class="engine-note" id="engineNote"></p>
       </section>
 
       <section class="panel" aria-labelledby="h-board">
@@ -80,6 +85,13 @@
     </div>
 
     <aside class="sw-side">
+      <section class="panel brain" aria-labelledby="h-brain" id="brainPanel">
+        <h2 id="h-brain">Swarm brain</h2>
+        <p class="hint">What its creator told it to do. Every prompt runs with these instructions.</p>
+        <div class="brain-text" id="brainText"></div>
+        <button type="button" class="doc-more" id="brainMore" hidden>Read all</button>
+        <div class="brain-kinds" id="brainKinds"></div>
+      </section>
       <section class="panel" aria-labelledby="h-tweet" id="tweetPanel">
         <h2 id="h-tweet">Launch tweet</h2>
         <div class="tweet-box" id="tweetBox"></div>
@@ -110,10 +122,10 @@
 <script src="vendor/gsap.min.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="js/config.js?v=2"></script>
-<script src="js/data.js?v=2"></script>
+<script src="js/data.js?v=3"></script>
 <script src="js/common.js?v=2"></script>
-<script src="js/store.js?v=2"></script>
-<script src="js/outputs.js?v=2"></script>
-<script src="js/swarm.js?v=2"></script>
+<script src="js/store.js?v=3"></script>
+<script src="js/outputs.js?v=3"></script>
+<script src="js/swarm.js?v=3"></script>
 </body>
 </html>

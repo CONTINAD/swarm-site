@@ -8,7 +8,7 @@ window.Store = (() => {
     try { sb = window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, { auth: { persistSession: false } }); } catch (e) { sb = null; }
   }
   const mode = sb ? 'cloud' : 'local';
-  const COLS = 'id,slug,name,ticker,job,descr,mission,image_url,banner_url,tweet,x,tg,web,gpu_pct,agents,gpu,builds,holders,mcap,paused,created_at';
+  const COLS = 'id,slug,name,ticker,job,descr,mission,image_url,banner_url,tweet,x,tg,web,gpu_pct,agents,gpu,builds,holders,mcap,paused,created_at,brief,kinds,prompts,who';
 
   /* ---------- small local helpers ---------- */
   const ls = {
@@ -29,9 +29,10 @@ window.Store = (() => {
     id: r.id, slug: r.slug, name: r.name, ticker: r.ticker, job: r.job, desc: r.descr || '', mission: r.mission || '',
     image: r.image_url || '', banner: r.banner_url || '', tweet: r.tweet || '', x: r.x || '', tg: r.tg || '', web: r.web || '',
     gpuPct: r.gpu_pct, agents: r.agents, gpu: +r.gpu, builds: r.builds, holders: r.holders, mcap: +r.mcap,
-    paused: !!r.paused, created: Date.parse(r.created_at), official: r.slug === 'swarm', yours: !!myKey(r.slug)
+    paused: !!r.paused, created: Date.parse(r.created_at), official: r.slug === 'swarm', yours: !!myKey(r.slug),
+    brief: r.brief || '', kinds: r.kinds && r.kinds.length ? r.kinds : SW.ALL_KINDS.slice(), prompts: r.prompts || [], who: r.who || 'all'
   });
-  const examples = () => SW.SEED.filter(s => s.slug !== 'swarm').map(s => ({ ...s, example: true }));
+  const examples = () => SW.SEED.filter(s => s.slug !== 'swarm').map(s => SW.norm({ ...s, example: true }));
 
   /* ---------- swarms ---------- */
   async function listSwarms() {
@@ -44,7 +45,7 @@ window.Store = (() => {
   }
 
   async function getSwarm(slug) {
-    if (mode === 'local') return SW.get(slug) || null;
+    if (mode === 'local') return SW.get(slug) || null;  // SW.all() fills brain defaults
     const { data, error } = await sb.from('swarms').select(COLS).eq('slug', slug).maybeSingle();
     if (error) throw err(error);
     if (data) return fromRow(data);
@@ -71,6 +72,7 @@ window.Store = (() => {
       SW.upsert({
         slug, name: d.name, ticker: d.ticker, job: d.job, desc: d.desc, mission: d.mission, image: d.image, banner: d.banner,
         tweet: d.tweet, x: d.x, tg: d.tg, web: d.web, gpuPct: d.gpuPct, agents: 24 + SW.hash(d.name) % 40,
+        brief: d.brief || '', kinds: d.kinds, prompts: d.prompts || [], who: d.who || 'all',
         gpu: 0, builds: 0, holders: 1, mcap: 4200, created: Date.now()
       });
       setKey(slug, key);
@@ -78,7 +80,7 @@ window.Store = (() => {
     }
     const { data, error } = await sb.rpc('launch_swarm', { p: {
       name: d.name, ticker: d.ticker, job: d.job, descr: d.desc, mission: d.mission, image_url: d.image, banner_url: d.banner,
-      tweet: d.tweet, x: d.x, tg: d.tg, web: d.web, gpu_pct: d.gpuPct } });
+      tweet: d.tweet, x: d.x, tg: d.tg, web: d.web, gpu_pct: d.gpuPct, brief: d.brief || '', kinds: d.kinds, prompts: d.prompts || [], who: d.who || 'all' } });
     if (error) throw err(error);
     setKey(data.slug, data.edit_key);
     return { slug: data.slug, key: data.edit_key };
@@ -100,7 +102,8 @@ window.Store = (() => {
       return true;
     }
     const p = {};
-    const map = { desc: 'descr', mission: 'mission', image: 'image_url', banner: 'banner_url', tweet: 'tweet', x: 'x', tg: 'tg', web: 'web', paused: 'paused' };
+    const map = { desc: 'descr', mission: 'mission', image: 'image_url', banner: 'banner_url', tweet: 'tweet', x: 'x', tg: 'tg', web: 'web', paused: 'paused',
+                  job: 'job', brief: 'brief', kinds: 'kinds', prompts: 'prompts', who: 'who' };
     for (const k in patch) if (map[k]) p[map[k]] = patch[k];
     const { error } = await sb.rpc('update_swarm', { p_slug: slug, p_key: key, p });
     if (error) throw err(error);
@@ -124,15 +127,17 @@ window.Store = (() => {
   async function listJobs(s) {
     if (mode === 'local' || s.example) return [];
     const since = new Date(Date.now() - 30 * 60e3).toISOString();
-    const { data, error } = await sb.from('jobs').select('id,input,status,engine,error,created_at,updated_at').eq('swarm_id', s.id).gte('created_at', since).order('created_at', { ascending: false }).limit(30);
+    const { data, error } = await sb.from('jobs').select('id,input,status,engine,error,created_at,updated_at,kind,parent_id,by_owner').eq('swarm_id', s.id).gte('created_at', since).order('created_at', { ascending: false }).limit(30);
     if (error) throw err(error);
     return data;
   }
 
   // cloud: the job goes in the database and everyone watching sees it
-  async function addJob(s, input) {
-    if (mode === 'local' || s.example) return { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 6), input, status: 'queued', local: true };
-    const { data, error } = await sb.rpc('add_job', { p_slug: s.slug, p_input: input, p_client: clientId });
+  // opts.kind: 'auto' or a kind; opts.parent: id of an earlier output to change
+  async function addJob(s, input, opts = {}) {
+    const kind = opts.kind || 'auto', parent = opts.parent || null;
+    if (mode === 'local' || s.example) return { id: 'l' + Date.now() + Math.random().toString(36).slice(2, 6), input: input.slice(0, 500), kind, parent_id: parent, status: 'queued', local: true };
+    const { data, error } = await sb.rpc('add_job', { p_slug: s.slug, p_input: input, p_client: clientId, p_kind: kind, p_parent: parent, p_key: myKey(s.slug) || null });
     if (error) throw err(error);
     return data;
   }
@@ -147,16 +152,29 @@ window.Store = (() => {
     } catch { return 'template'; }
   }
 
+  // is the Claude job runner switched on? asked once per visit
+  async function aiReady() {
+    if (mode === 'local') return false;
+    const c = sessionStorage.getItem('swarm.ai');
+    if (c) return c === '1';
+    try {
+      const { data, error } = await sb.functions.invoke('run-job', { body: { ping: true } });
+      const on = !error && !!(data && data.ai);
+      sessionStorage.setItem('swarm.ai', on ? '1' : '0');
+      return on;
+    } catch { sessionStorage.setItem('swarm.ai', '0'); return false; }
+  }
+
   async function stepJob(job, status) {
     if (mode === 'local' || job.local) return true;
     const { error } = await sb.rpc('step_job', { p_job: job.id, p_client: clientId, p_status: status });
     return !error;
   }
 
-  async function shipJob(s, job, data) {
-    const out = { id: job.id, kind: s.job, input: job.input, data, engine: 'template', created: Date.now(), job: job.id };
+  async function shipJob(s, job, data, kind) {
+    const out = { id: job.id, kind: kind || s.job, input: job.input, data, engine: 'template', created: Date.now(), job: job.id };
     if (mode === 'local' || job.local) { saveLocalOut(s.slug, out); return out; }
-    const { data: r, error } = await sb.rpc('ship_job', { p_job: job.id, p_client: clientId, p_data: data });
+    const { data: r, error } = await sb.rpc('ship_job', { p_job: job.id, p_client: clientId, p_data: data, p_kind: out.kind });
     if (error) throw err(error);
     out.id = r.output_id;
     return out;
@@ -197,5 +215,5 @@ window.Store = (() => {
   }
 
   return { mode, clientId, myKey, setKey, listSwarms, getSwarm, uploadImage, launch, checkKey, update,
-           listOutputs, listJobs, addJob, runJob, stepJob, shipJob, subscribe, votes, vote, report };
+           listOutputs, listJobs, addJob, runJob, aiReady, stepJob, shipJob, subscribe, votes, vote, report };
 })();

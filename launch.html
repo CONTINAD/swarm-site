@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css?v=5">
-<link rel="stylesheet" href="css/app.css?v=2">
+<link rel="stylesheet" href="css/app.css?v=3">
 </head>
 <body class="app">
 <header id="nav"></header>
@@ -99,12 +99,23 @@
       </section>
 
       <section class="panel" aria-labelledby="h-job">
-        <h2 id="h-job">Give it a job</h2>
-        <p class="hint">What the swarm works on. Holders can send it requests once it's live.</p>
-        <div class="jobpick" id="jobpick" role="radiogroup" aria-labelledby="h-job"></div>
+        <h2 id="h-job">Tell your swarm what to do</h2>
+        <p class="hint">Pick a starting point, then say it in your own words. You can change all of this any time after launch.</p>
+        <p class="sublabel" id="jp-l">Starting point</p>
+        <div class="jobpick" id="jobpick" role="radiogroup" aria-labelledby="jp-l"></div>
         <div class="f">
-          <label for="mission">First mission</label>
-          <textarea id="mission" maxlength="200" placeholder="Ship one free tool for the trenches every day."></textarea>
+          <label for="brief">Instructions for the swarm <span class="opt">(your words, up to 1,500 characters)</span></label>
+          <textarea id="brief" class="tall" maxlength="1500"></textarea>
+          <span class="count" id="briefN"></span>
+        </div>
+        <div class="f">
+          <span class="lbl" id="kinds-l">What it can make</span>
+          <div class="kindpick" id="kinds" role="group" aria-labelledby="kinds-l"></div>
+          <span class="err" id="e-kinds"></span>
+        </div>
+        <div class="f">
+          <label for="mission">One-line mission <span class="opt">(shows on its card)</span></label>
+          <input id="mission" maxlength="200" placeholder="Ship one free tool for the trenches every day.">
           <div class="sugg" id="sugg"></div>
         </div>
       </section>
@@ -141,7 +152,7 @@
         <ul class="checklist" id="check">
           <li data-k="img">Image</li>
           <li data-k="name">Name and ticker</li>
-          <li data-k="job">Job</li>
+          <li data-k="job">Instructions</li>
           <li data-k="links">Launch tweet or a link</li>
         </ul>
         <button class="pill pill-honey pill-lg" type="submit" id="go">Launch swarm (demo)</button>
@@ -158,10 +169,10 @@
 <script src="vendor/gsap.min.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="js/config.js?v=2"></script>
-<script src="js/data.js?v=2"></script>
+<script src="js/data.js?v=3"></script>
 <script src="js/common.js?v=2"></script>
-<script src="js/store.js?v=2"></script>
+<script src="js/store.js?v=3"></script>
 <script src="js/picker.js?v=2"></script>
-<script src="js/launch.js?v=2"></script>
+<script src="js/launch.js?v=3"></script>
 </body>
 </html>

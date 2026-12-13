@@ -2,7 +2,7 @@
   UI.nav('launch');
   const $ = s => document.querySelector(s);
   const J = SW.JOBS;
-  const st = { job: 'apps', tickerEdited: false, logo: null, logoUrl: '', banner: null, bannerUrl: '', busy: false };
+  const st = { job: 'apps', briefEdited: false, kinds: new Set(SW.ALL_KINDS), tickerEdited: false, logo: null, logoUrl: '', banner: null, bannerUrl: '', busy: false };
 
   if (Store.mode === 'cloud') $('#goNote').textContent = 'Your swarm goes live on the board for everyone right away. Nothing is onchain yet and no wallet is needed; real coin launches open with $SWARM.';
 
@@ -18,6 +18,7 @@
   function pickJob(key) {
     st.job = key;
     jp.querySelectorAll('.jp').forEach(x => { const on = x.dataset.job === key; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+    if (!st.briefEdited) $('#brief').value = J[key].brief;
     sugg(); render();
   }
   jp.addEventListener('click', e => { const b = e.target.closest('.jp'); if (b) pickJob(b.dataset.job); });
@@ -32,6 +33,23 @@
     $('#mission').placeholder = MISSIONS[st.job][0] + '.';
   }
   $('#sugg').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') { $('#mission').value = e.target.textContent + '.'; render(); } });
+
+  /* ---------- swarm brain: instructions + what it can make ---------- */
+  const brief = $('#brief');
+  brief.placeholder = 'Example: You are the hype crew for $MOON. Make memes and posts about our cat astronaut, build little games holders can share, and write our lore. Keep it funny, never mean.';
+  brief.addEventListener('input', () => { st.briefEdited = brief.value.trim() !== J[st.job].brief; render(); });
+  const kp = $('#kinds');
+  function renderKinds() {
+    kp.innerHTML = SW.ALL_KINDS.map(k => { const K = SW.KINDS[k], on = st.kinds.has(k);
+      return `<button type="button" class="kp${on ? ' on' : ''}" data-k="${k}" aria-pressed="${on}"><img src="${K.art}" alt=""><b>${K.label}</b><span>${K.hint}${K.ai ? ' · needs AI' : ''}</span></button>`; }).join('');
+  }
+  kp.addEventListener('click', e => {
+    const b = e.target.closest('.kp'); if (!b) return;
+    const k = b.dataset.k;
+    if (st.kinds.has(k)) { if (st.kinds.size === 1) return UI.toast('Keep at least one'); st.kinds.delete(k); } else st.kinds.add(k);
+    renderKinds(); render();
+  });
+  renderKinds();
 
   /* ---------- images ---------- */
   Picker.attach($('#drop'), {
@@ -89,6 +107,7 @@
       ticker: SW.tickerOf(ticker.value),
       desc: $('#desc').value.trim(),
       mission: $('#mission').value.trim() || $('#mission').placeholder,
+      brief: brief.value.trim(), kinds: SW.ALL_KINDS.filter(k => st.kinds.has(k)),
       tweet: UI.parse.tweet($('#tweet').value), x: UI.parse.x($('#x').value), tg: UI.parse.tg($('#tg').value), web: UI.parse.web($('#web').value),
       gpuPct: +split.value
     };
@@ -134,14 +153,15 @@
     const tc = $('#tweetChip');
     tc.innerHTML = d.tweet.ok && d.tweet.url ? `<div class="tweet-chip">${UI.I.x}<span>Tweet by @${SW.esc(d.tweet.user)} attached. It will show on your swarm page.</span></div>` : '';
 
-    const done = { img: !!st.logo, name: d.name.length >= 2 && d.ticker.length >= 2, job: !!st.job, links: !!(d.tweet.url || d.x.url || d.tg.url || d.web.url) };
+    $('#briefN').textContent = brief.value.length > 1200 ? `${1500 - brief.value.length} left` : '';
+    const done = { img: !!st.logo, name: d.name.length >= 2 && d.ticker.length >= 2, job: d.brief.length >= 10, links: !!(d.tweet.url || d.x.url || d.tg.url || d.web.url) };
     document.querySelectorAll('#check li').forEach(li => li.classList.toggle('done', done[li.dataset.k]));
   }
 
   const pre = new URLSearchParams(location.search);
   if (pre.get('name')) { name.value = pre.get('name').slice(0, 20); ticker.value = SW.tickerOf(name.value); }
   sugg();
-  if (pre.get('job') && J[pre.get('job')]) pickJob(pre.get('job')); else render();
+  pickJob(pre.get('job') && J[pre.get('job')] ? pre.get('job') : st.job);
 
   /* ---------- launch ---------- */
   const go = $('#go');
@@ -162,6 +182,7 @@
       go.textContent = 'Launching...';
       const { slug } = await Store.launch({
         name: d.name, ticker: d.ticker, job: st.job, desc: d.desc, mission: d.mission, image, banner,
+        brief: d.brief, kinds: d.kinds, prompts: J[st.job].examples.slice(0, 3), who: 'all',
         tweet: d.tweet.url, x: d.x.url, tg: d.tg.url, web: d.web.url, gpuPct: d.gpuPct
       });
       const lo = $('#liftoff');

@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/site.css?v=5">
-<link rel="stylesheet" href="css/app.css?v=2">
+<link rel="stylesheet" href="css/app.css?v=3">
 </head>
 <body class="app">
 <header id="nav"></header>
@@ -20,7 +20,7 @@
     <img class="band-cloud bc2" src="assets/cloud-b.webp" alt="" aria-hidden="true">
     <div class="wrap">
       <h1 id="mT">Edit your swarm</h1>
-      <p class="sub" id="mS">Change the image, banner, links and mission. The name and ticker stay fixed.</p>
+      <p class="sub" id="mS">Change what your swarm does, how it sounds, its images and links. The name and ticker stay fixed.</p>
     </div>
   </section>
 
@@ -49,6 +49,35 @@
         <div style="display:flex;justify-content:flex-end"><button type="button" class="drop-x" id="bnX" hidden>Remove banner</button></div>
       </section>
 
+      <section class="panel" aria-labelledby="h-brain">
+        <h2 id="h-brain">Swarm brain</h2>
+        <p class="hint">What your swarm does and how it sounds. Changes apply to the next job it picks up.</p>
+        <div class="f">
+          <label for="brief">Instructions for the swarm <span class="opt">(up to 1,500 characters)</span></label>
+          <textarea id="brief" class="tall" maxlength="1500"></textarea>
+          <span class="count" id="briefN"></span>
+        </div>
+        <div class="f">
+          <span class="lbl" id="kinds-l">What it can make</span>
+          <div class="kindpick" id="kinds" role="group" aria-labelledby="kinds-l"></div>
+        </div>
+        <div class="f">
+          <label for="focus">Main focus <span class="opt">(sets its badge, art and the default when a prompt is unclear)</span></label>
+          <select id="focus"></select>
+        </div>
+        <div class="f">
+          <span class="lbl" id="pr-l">Prompt ideas for holders <span class="opt">(up to 6, shown under the prompt box)</span></span>
+          <div class="prompts" id="prompts" role="group" aria-labelledby="pr-l"></div>
+        </div>
+        <div class="f">
+          <span class="lbl" id="who-l">Who can prompt it</span>
+          <div class="seg" role="radiogroup" aria-labelledby="who-l">
+            <label><input type="radio" name="who" value="all"> Anyone</label>
+            <label><input type="radio" name="who" value="owner"> Only me</label>
+          </div>
+        </div>
+      </section>
+
       <section class="panel" aria-labelledby="h-txt">
         <h2 id="h-txt">About</h2>
         <div class="f"><label for="desc">Description</label><textarea id="desc" maxlength="240"></textarea></div>
@@ -67,7 +96,7 @@
 
       <section class="panel" aria-labelledby="h-run">
         <h2 id="h-run">Swarm</h2>
-        <label class="toggle"><input type="checkbox" id="paused"> Pause the swarm (holders can't send new jobs)</label>
+        <label class="toggle"><input type="checkbox" id="paused"> Pause the swarm (holders can't send new jobs, you still can)</label>
       </section>
     </div>
 
@@ -89,10 +118,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="js/config.js?v=2"></script>
-<script src="js/data.js?v=2"></script>
+<script src="js/data.js?v=3"></script>
 <script src="js/common.js?v=2"></script>
-<script src="js/store.js?v=2"></script>
+<script src="js/store.js?v=3"></script>
 <script src="js/picker.js?v=2"></script>
-<script src="js/manage.js?v=2"></script>
+<script src="js/manage.js?v=3"></script>
 </body>
 </html>

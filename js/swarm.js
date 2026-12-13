@@ -55,19 +55,67 @@
     $('#card').addEventListener('click', shareCard);
   }
 
-  /* ---------- ask ---------- */
-  $('#askHint').textContent = job.pitch;
+  /* ---------- swarm brain (the creator's instructions) ---------- */
+  const brainText = (s.brief || '').trim() || (s.example || s.official ? job.brief : '');
+  if (brainText) {
+    $('#brainText').innerHTML = brainText.split(/\n+/).map(l => `<p>${SW.esc(l)}</p>`).join('');
+    if (brainText.length > 260) { $('#brainMore').hidden = false; $('#brainText').classList.add('clamp'); }
+  } else {
+    $('#brainText').innerHTML = `<p class="muted">No custom instructions yet, so it follows its focus: ${SW.esc(job.pitch)}</p>`;
+  }
+  $('#brainMore').addEventListener('click', () => { const c = $('#brainText').classList.toggle('clamp'); $('#brainMore').textContent = c ? 'Read all' : 'Show less'; });
+  $('#brainKinds').innerHTML = '<span class="lbl">Can make</span>' + s.kinds.map(k => `<span class="kchip">${SW.KINDS[k].label}</span>`).join('') +
+    (isOwner ? `<a class="mini" href="manage.html?s=${s.slug}">Edit brain</a>` : '');
+
+  /* ---------- prompt box: anything, any kind, or change something it made ---------- */
   const askIn = $('#askIn');
-  askIn.placeholder = job.placeholder;
-  $('#askSugg').innerHTML = job.examples.map(x => `<button type="button">${SW.esc(x)}</button>`).join('');
-  $('#askSugg').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') { askIn.value = e.target.textContent; askIn.focus(); } });
-  $('#outHint').textContent = {
-    memes: 'Real images, ready to download and post.',
-    research: 'Live numbers from DexScreener, written up in plain words.',
-    socials: 'Drafts in the swarm’s voice. Copy or post straight to X.',
-    apps: 'App builds and previews from the swarm.'
-  }[s.job];
-  if (s.paused) { askIn.disabled = true; askIn.placeholder = 'Paused by its creator'; $('#ask button').disabled = true; }
+  let ai = false, pick = 'auto', tweak = null;
+  const outputsById = {};
+  const canPrompt = !(s.who === 'owner' && !isOwner) && !(s.paused && !key && Store.mode === 'cloud') && !(s.paused && Store.mode === 'local' && !s.yours);
+  $('#askHint').textContent = s.mission ? `${s.mission} Ask for anything: an app, a meme, posts, research, a write-up.` : 'Ask for anything: an app, a meme, posts, research, a write-up.';
+  askIn.placeholder = `Tell ${s.name} what to make. ${job.placeholder ? 'e.g. ' + job.placeholder : ''}`;
+  const ideas = (s.prompts && s.prompts.length ? s.prompts : job.examples).slice(0, 6);
+  $('#askSugg').innerHTML = ideas.map(x => `<button type="button">${SW.esc(x)}</button>`).join('');
+  $('#askSugg').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') { askIn.value = e.target.textContent; grow(); askIn.focus(); } });
+  function renderKinds() {
+    const ks = ['auto', ...s.kinds.filter(k => ai || !SW.KINDS[k].ai)];
+    if (!ks.includes(pick)) pick = 'auto';
+    $('#askKinds').innerHTML = ks.map(k => `<button type="button" role="radio" aria-checked="${k === pick}" class="kr${k === pick ? ' on' : ''}" data-k="${k}" title="${SW.esc(SW.KINDS[k].hint)}">${SW.KINDS[k].label}</button>`).join('');
+  }
+  $('#askKinds').addEventListener('click', e => { const b = e.target.closest('.kr'); if (b) { pick = b.dataset.k; renderKinds(); } });
+  renderKinds();
+  function grow() { askIn.style.height = 'auto'; askIn.style.height = Math.min(220, askIn.scrollHeight + 2) + 'px'; }
+  askIn.addEventListener('input', grow);
+  askIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#ask').requestSubmit(); } });
+  function setTweak(o) {
+    tweak = o;
+    const chip = $('#tweakChip');
+    if (!o) { chip.hidden = true; askIn.placeholder = `Tell ${s.name} what to make.`; return; }
+    const title = (o.data && (o.data.title || o.data.caption || o.data.topic || o.data.name)) || o.input;
+    chip.innerHTML = `<span>Changing: <b>${SW.esc(String(title).slice(0, 60))}</b></span><button type="button" aria-label="Stop changing this">&times;</button>`;
+    chip.hidden = false;
+    askIn.placeholder = 'What should change? e.g. make it pink, add a leaderboard, funnier caption';
+    askIn.focus();
+    $('#ask').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  $('#tweakChip').addEventListener('click', e => { if (e.target.closest('button')) setTweak(null); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-tweak]'); if (!b) return;
+    if (!canPrompt) return UI.toast(s.who === 'owner' ? 'Only the creator can prompt this swarm' : 'This swarm is not taking prompts right now');
+    const o = outputsById[b.dataset.tweak]; if (o) setTweak(o);
+  });
+  $('#outHint').textContent = 'Everything this swarm has made, newest first. Hit "Change this" to have it rework one.';
+  const note = $('#engineNote');
+  if (!canPrompt) {
+    askIn.disabled = true; $('#ask button[type=submit]').disabled = true;
+    askIn.placeholder = s.who === 'owner' ? 'Only the creator prompts this swarm. Watch what it ships below.' : 'Paused by its creator';
+  }
+  Store.aiReady().then(on => {
+    ai = on; renderKinds();
+    note.textContent = on ? 'Runs on Claude. Your prompt plus the swarm brain go to the AI, and it builds the thing for real.'
+      : Store.mode === 'cloud' ? 'Template mode: the swarm makes quick versions from templates until its AI runner is switched on.'
+      : 'Demo mode: quick template versions, saved in this browser. Real AI builds switch on with the live backend.';
+  });
 
   /* ---------- live stats ---------- */
   const live = { mcap: s.mcap, holders: s.holders, agents: s.agents, gpu: s.gpu, builds: s.builds, today: s.yours ? 0 : +(s.gpu * .03).toFixed(1) };
@@ -216,7 +264,7 @@
   let exampleEls = [];
   async function addOutput(o, { top = true } = {}) {
     if (!o || seen.has(o.id)) return;
-    seen.add(o.id);
+    seen.add(o.id); outputsById[o.id] = o;
     o.by = o.job && myJobs.has(o.job) ? 'you' : (o.by || 'holder');
     exampleEls.forEach(el => el.remove()); exampleEls = [];
     const ph = document.createElement('article'); ph.className = 'out' + (o.by === 'you' ? ' you' : '');
@@ -233,7 +281,11 @@
   }
 
   async function runTemplate(row) {
-    const j = row.local ? row : { id: row.id, input: row.input };
+    const j = row.local ? row : { id: row.id, input: row.input, kind: row.kind, parent_id: row.parent_id };
+    // what to make: what they picked, else the parent's kind for a change, else a guess from the words
+    const parent = j.parent_id && outputsById[j.parent_id];
+    let kind = j.kind && j.kind !== 'auto' ? j.kind : parent ? parent.kind : OUT.guessKind(j.input, s.kinds, s.job, false);
+    if (kind === 'doc') kind = s.kinds.includes('socials') ? 'socials' : s.kinds.find(k => k !== 'doc') || 'socials';   // write-ups need the AI runner
     const t = tasks.find(x => x.key === j.id);
     const set = async (status, st, ms) => {
       await Store.stepJob(j, status);
@@ -244,8 +296,8 @@
       await set('planning', 0, 3000);
       await set('building', 1, 4500);
       await set('testing', 2, 3000);
-      const data = await OUT.template(s.job, j.input, s);
-      const out = await Store.shipJob(s, j, data);
+      const data = await OUT.template(kind, parent && kind === 'research' ? parent.input : j.input, s);
+      const out = await Store.shipJob(s, j, data, kind);
       tasks = tasks.filter(x => x.key !== j.id);
       await addOutput({ ...out, by: 'you', job: j.id });
       UI.toast('Shipped: ' + j.input);
@@ -275,13 +327,14 @@
   $('#ask').addEventListener('submit', async e => {
     e.preventDefault();
     const v = askIn.value.trim();
-    if (v.length < 2) return UI.toast('Type a request first');
+    if (!canPrompt) return;
+    if (v.length < 2) return UI.toast(tweak ? 'Say what should change' : 'Type a prompt first');
     if (tasks.filter(t => t.by === 'you').length >= 3) return UI.toast('The swarm is on 3 of your jobs. Give it a sec.');
-    const btn = $('#ask button'); btn.disabled = true;
+    const btn = $('#ask button[type=submit]'); btn.disabled = true;
     try {
-      const row = await Store.addJob(s, v);
+      const row = await Store.addJob(s, v, { kind: tweak ? 'auto' : pick, parent: tweak ? tweak.id : null });
       rememberJob(row.id);
-      askIn.value = '';
+      askIn.value = ''; grow(); setTweak(null);
       upsertJob({ ...row, status: 'queued' });
       renderBoard();
       UI.toast('Sent. The planners picked it up.');
@@ -289,7 +342,7 @@
       if (engine === 'ai') watch(row); else runTemplate(row);
     } catch (er) {
       UI.toast(er.message || 'Could not send that');
-    } finally { btn.disabled = s.paused; }
+    } finally { btn.disabled = !canPrompt; }
   });
 
   async function refreshOutputs() {

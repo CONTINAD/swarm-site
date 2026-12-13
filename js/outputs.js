@@ -12,6 +12,43 @@ window.OUT = (() => {
                 'box-a': 'assets/box-a.webp', rocket: 'assets/rocket.webp', research: 'assets/research.webp', 'hive-a': 'assets/hive-a.webp' };
   const ARTS = Object.keys(ART);
 
+  /* ---------- free prompts in template mode ---------- */
+  // "make a meme about the dev buying the dip" -> "the dev buying the dip"
+  function gist(t, n = 90) {
+    let v = String(t).trim().replace(/\s+/g, ' ');
+    v = v.replace(/^(hey\s+|yo\s+)?(swarm[,:]?\s+)?(please\s+|pls\s+)?(can|could) you\s+/i, '')
+         .replace(/^(make|create|build|write|draw|do|give me|generate|design|cook up|post)\s+(me\s+|us\s+)?((a|an|some|the|3|three)\s+)?(funny\s+|quick\s+|simple\s+|new\s+)?(memes?|apps?|tools?|games?|posts?|threads?|tweets?|reports?|sites?|pages?|websites?|calculators?)?\s*(about|for|that|of|on|where|which|with|saying)?\s*/i, '');
+    v = v.replace(/^(please|pls)\s+/i, '');
+    const first = v.split(/(?<=[.!?])\s/)[0];
+    v = (first.length >= 8 ? first : v).replace(/[.!?]+$/, '');
+    return (v || String(t)).slice(0, n);
+  }
+  // pick what to make from the words, among what the creator allows
+  function guessKind(t, allowed, focus, ai) {
+    const ok = k => allowed.includes(k) && (ai || k !== 'doc');
+    const v = String(t).toLowerCase();
+    const rules = [
+      ['research', /[1-9A-HJ-NP-Za-km-z]{32,44}|\$[a-z0-9]{2,12}\b|\b(research|look up|lookup|check|analy[sz]e|chart|liquidity|holders of|how is .+ doing|price of|market cap)\b/],
+      ['memes', /\b(meme|caption|image|picture|pic|funny)\b/],
+      ['socials', /\b(post|posts|tweet|tweets|thread|reply|replies|x account|announce|caption for x)\b/],
+      ['apps', /\b(app|tool|game|site|website|page|tracker|calculator|dashboard|widget|bot|generator|quiz|checker|counter|timer|leaderboard)\b/],
+      ['doc', /\b(write|roadmap|plan|lore|story|guide|faq|explain|ideas|list|script|whitepaper|pitch|strategy|bio)\b/]
+    ];
+    for (const [k, re] of rules) if (re.test(v) && ok(k)) return k;
+    if (ok(focus)) return focus;
+    return allowed.find(ok) || 'socials';
+  }
+  function coinQuery(t, s) {
+    const v = String(t);
+    const mint = v.match(/[1-9A-HJ-NP-Za-km-z]{32,44}/); if (mint) return mint[0];
+    const tick = v.match(/\$([A-Za-z0-9]{2,12})\b/); if (tick) return tick[1];
+    const w = v.trim().split(/\s+/);
+    if (w.length <= 3) return v.trim();
+    const stop = /^(research|look|up|check|analy[sz]e|the|a|an|coin|token|how|is|doing|today|for|me|on|of|about|please|pls|can|you|what|whats|price|chart|report|and|vs|compare|with|its|it|our|my)$/i;
+    const cand = w.map(x => x.replace(/[^A-Za-z0-9]/g, '')).filter(x => x.length >= 2 && !stop.test(x));
+    return cand[0] || s.ticker;
+  }
+
   /* ---------- research: live DexScreener numbers (same ranking as the job runner) ---------- */
   async function researchData(q) {
     const v = String(q).trim().replace(/^\$/, '');
@@ -61,15 +98,16 @@ window.OUT = (() => {
     t => `holders asked, the swarm delivered: ${t}.`
   ];
   async function template(kind, input, s) {
-    const t = String(input).trim();
+    const raw = String(input).trim(), t = gist(raw);
     if (kind === 'memes') return { caption: t.slice(0, 90), art: ARTS[SW.hash(t) % 7] };
-    if (kind === 'research') return researchData(t);
-    if (kind === 'socials') {
+    if (kind === 'research') { const d = await researchData(coinQuery(raw, s)); return d; }
+    if (kind === 'socials' || kind === 'doc') {
       const topic = t.replace(/[.!]+$/, ''), st = SW.hash(topic) % POSTS.length;
       return { topic, posts: [0, 2, 4].map(i => POSTS[(st + i) % POSTS.length](topic) + ` $${s.ticker}`) };
     }
     const words = t.replace(/^(an?|the)\s+/i, '').split(/\s+/).slice(0, 5).join(' ');
-    const solana = /coin|token|pump|wallet|sol|holder|chart|trade|curve|mint/i.test(t);
+    const solanaRaw = raw;
+    const solana = /coin|token|pump|wallet|sol|holder|chart|trade|curve|mint/i.test(solanaRaw);
     const feats = [solana ? 'Live Solana data' : 'Works offline', 'Built for phones first', 'Share card for X', 'Free, no wallet needed', 'Loads in under a second', 'Dark and light mode'];
     return { title: cap(words), features: [0, 1, 2].map(i => feats[(SW.hash(t) + i * 2) % feats.length]), summary: '' };
   }
@@ -112,10 +150,24 @@ window.OUT = (() => {
   const usd = n => n == null || !isFinite(n) ? 'n/a' : SW.money(+n);
   const price = p => { p = +p; if (!p) return 'n/a'; return p >= 1 ? '$' + p.toFixed(2) : '$' + p.toPrecision(3); };
   function head(o, label) {
-    const who = o.example ? 'Example' : o.by === 'you' ? 'Your request' : 'Shipped';
+    const who = o.example ? 'Example' : o.by === 'you' ? 'Your request' : o.byOwner ? 'From the creator' : 'Shipped';
     const ai = o.engine === 'ai' ? ' <span class="ai-tag">AI</span>' : '';
     const rep = o.id && !o.example && Store.mode === 'cloud' ? `<button type="button" class="out-rep" data-report="${esc(o.id)}">Report</button>` : '';
     return `<div class="out-meta"><span class="k">${who} · ${label}${ai}</span>${rep}</div>`;
+  }
+  const asked = o => o.input && !o.example ? `<p class="asked">Asked: ${esc(String(o.input).slice(0, 220))}</p>` : '';
+  const tweak = o => o.id && !o.example ? `<button type="button" class="mini" data-tweak="${esc(o.id)}">Change this</button>` : '';
+  function docBody(b) {
+    // plain text with line breaks and "- " bullets -> safe HTML
+    const lines = esc(String(b || '')).split(/\n/);
+    let html = '', list = false;
+    for (const l of lines) {
+      const m = l.match(/^\s*[-•*]\s+(.*)/);
+      if (m) { if (!list) { html += '<ul>'; list = true; } html += `<li>${m[1]}</li>`; continue; }
+      if (list) { html += '</ul>'; list = false; }
+      if (l.trim()) html += `<p>${l}</p>`;
+    }
+    return html + (list ? '</ul>' : '');
   }
 
   async function render(o, s) {
@@ -131,10 +183,11 @@ window.OUT = (() => {
           <img class="out-img" src="${url}" alt="Meme: ${esc(caption)}">
           <div class="out-b">${head(o, 'meme')}
             <p class="h">${esc(caption)}</p>
-            ${d.note ? `<p>${esc(d.note)}</p>` : ''}
+            ${d.note ? `<p>${esc(d.note)}</p>` : ''}${o.engine === 'ai' ? asked(o) : ''}
             <div class="out-acts">
               <a class="mini" href="${url}" download="${esc(s.ticker.toLowerCase())}-meme.png">Download</a>
               <a class="mini" href="${intent(caption + ' $' + s.ticker)}" target="_blank" rel="noopener">Post on X</a>
+              ${tweak(o)}
             </div>
           </div>`;
       } else if (o.kind === 'research') {
@@ -158,16 +211,31 @@ window.OUT = (() => {
               <p>${esc(d.summary || d.notes || '')}</p>
               ${flags}
               <p style="font-size:12px;color:var(--ink-3)">Numbers from DexScreener when the report ran. Not advice.</p>
-              ${d.url ? `<div class="out-acts"><a class="mini" href="${esc(d.url)}" target="_blank" rel="noopener">Open chart</a></div>` : ''}
+              ${asked(o)}
+              <div class="out-acts">${d.url ? `<a class="mini" href="${esc(d.url)}" target="_blank" rel="noopener">Open chart</a>` : ''}${tweak(o)}</div>
             </div>`;
         }
       } else if (o.kind === 'socials') {
-        const posts = (Array.isArray(d.posts) ? d.posts : []).slice(0, 4).map(p => String(p).slice(0, 400));
+        const posts = (Array.isArray(d.posts) ? d.posts : []).slice(0, 8).map(p => String(p).slice(0, 400));
         el.innerHTML = `
-          <div class="out-b">${head(o, posts.length + ' drafts')}
-            <p class="h">${esc(cap(String(d.topic || o.input || '')))}</p>
+          <div class="out-b">${head(o, posts.length + (posts.length === 1 ? ' post' : ' posts'))}
+            <p class="h">${esc(cap(String(d.topic || o.input || '')).slice(0, 120))}</p>
             ${posts.map(p => `<div class="post"><span>${esc(p).replace(/\n/g, '<br>')}</span>
               <div class="out-acts" style="margin:0"><button type="button" class="mini" data-copy="${esc(p)}">Copy</button><a class="mini" href="${intent(p)}" target="_blank" rel="noopener">Post on X</a></div></div>`).join('')}
+            ${tweak(o) ? `<div class="out-acts">${tweak(o)}</div>` : ''}
+          </div>`;
+      } else if (o.kind === 'doc') {
+        const secs = (Array.isArray(d.sections) ? d.sections : []).slice(0, 8);
+        const plain = [d.title, d.summary, ...secs.map(x => x.heading + '\n' + x.body)].filter(Boolean).join('\n\n');
+        el.classList.add('doc');
+        el.innerHTML = `
+          <div class="out-b">${head(o, 'write-up')}
+            <p class="h">${esc(String(d.title || o.input || '').slice(0, 80))}</p>
+            ${d.summary ? `<p class="doc-sum">${esc(d.summary)}</p>` : ''}
+            <div class="doc-body">${secs.map(x => `<h4>${esc(String(x.heading || '').slice(0, 80))}</h4>${docBody(String(x.body || '').slice(0, 1800))}`).join('')}</div>
+            <button type="button" class="doc-more">Read all</button>
+            ${asked(o)}
+            <div class="out-acts"><button type="button" class="mini" data-copy="${esc(plain)}">Copy</button>${tweak(o)}</div>
           </div>`;
       } else {
         const title = String(d.title || o.input || 'App').slice(0, 60);
@@ -181,8 +249,9 @@ window.OUT = (() => {
             <p class="h">${esc(title)}</p>
             ${d.summary ? `<p>${esc(d.summary)}</p>` : ''}
             <p>${feats.map(esc).join(' · ')}</p>
-            ${live ? `<div class="out-acts"><button type="button" class="mini" data-app="${esc(d.html_url)}" data-title="${esc(title)}">Open app</button></div>`
-                   : `<p style="font-size:12px;color:var(--ink-3)">Preview build. Live app builds turn on when the AI job runner is connected.</p>`}
+            ${asked(o)}
+            ${live ? `<div class="out-acts"><button type="button" class="mini hon" data-app="${esc(d.html_url)}" data-title="${esc(title)}">Open app</button>${tweak(o)}</div>`
+                   : `<p style="font-size:12px;color:var(--ink-3)">Preview build. Live app builds turn on when the AI job runner is connected.</p>${tweak(o) ? `<div class="out-acts">${tweak(o)}</div>` : ''}`}
           </div>`;
       }
     } catch (e) {
@@ -193,6 +262,8 @@ window.OUT = (() => {
 
   /* ---------- shared clicks: copy, report, open app ---------- */
   document.addEventListener('click', async e => {
+    const more = e.target.closest('.doc-more');
+    if (more) { const card = more.closest('.out'); card.classList.toggle('open'); more.textContent = card.classList.contains('open') ? 'Show less' : 'Read all'; return; }
     const c = e.target.closest('[data-copy]');
     if (c) return navigator.clipboard.writeText(c.dataset.copy).then(() => UI.toast('Copied'), () => UI.toast('Copy failed'));
     const r = e.target.closest('[data-report]');
@@ -223,5 +294,5 @@ window.OUT = (() => {
     }
   });
 
-  return { template, render, researchData, ARTS };
+  return { template, render, researchData, ARTS, gist, guessKind, coinQuery };
 })();
